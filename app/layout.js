@@ -9,6 +9,7 @@
 import { Barlow_Condensed, DM_Sans, JetBrains_Mono } from 'next/font/google'
 import { Suspense } from 'react'
 import BottomNav from '@/components/BottomNav'
+import { NavigationTracker } from '@/components/BackButton'
 import './globals.css'
 
 // Titres et nom des avions
@@ -56,6 +57,8 @@ export default function RootLayout({ children }) {
             moment de la requête sur les routes dynamiques comme /avions/[id] */}
         <Suspense fallback={null}>
           <BottomNav />
+          {/* Écrans visités, pour le bouton Retour (components/BackButton.js) */}
+          <NavigationTracker />
         </Suspense>
       </body>
     </html>

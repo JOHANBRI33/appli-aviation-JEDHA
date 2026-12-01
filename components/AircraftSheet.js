@@ -14,12 +14,12 @@
  *
  * Props :
  *   fiche     {object}     ligne de la table aircraft
- *   backHref  {string}     lien du bouton retour (page serveur)
+ *   backHref  {string}     retour de la page serveur si aucun écran précédent
  *   onBack    {function}   action du bouton retour (Client Component) — l'un ou l'autre
  *   children  {ReactNode}  actions du bas de fiche (facultatif)
  */
 
-import Link from 'next/link';
+import HistoryBackButton from '@/components/BackButton';
 import RarityTag from '@/components/RarityTag';
 import RarityBadge from '@/components/RarityBadge';
 
@@ -185,9 +185,12 @@ function BackButton({ backHref, onBack }) {
       </button>
     );
   }
+  // Page serveur : retour à l'écran précédent (recherche, accueil, Hangar…),
+  // ou à backHref si la fiche a été ouverte directement
   return (
-    <Link href={backHref ?? '/'} aria-label="Retour" className={className}>
-      {icon}
-    </Link>
+    <HistoryBackButton
+      fallbackHref={backHref ?? '/'}
+      className="absolute left-4 top-4 rounded-full bg-surface-raised/90 text-ink"
+    />
   );
 }

@@ -24,6 +24,7 @@ import Link from 'next/link';
 import { cacheLife } from 'next/cache';
 import { createClient } from '@supabase/supabase-js';
 import SkyBackground from '@/components/SkyBackground';
+import BackButton from '@/components/BackButton';
 import RarityBadge from '@/components/RarityBadge';
 import { pointsForRarity, RARITY_LEVELS } from '@/lib/points';
 import { CameraIcon, LogOutIcon, WarehouseIcon } from '@/components/icons';
@@ -59,6 +60,8 @@ export default function HangarPage() {
   return (
     <main className="relative mx-auto flex w-full max-w-md flex-1 flex-col px-6 pt-3 pb-8">
       <SkyBackground />
+
+      <BackButton />
 
       <header className="flex items-center justify-between pb-4.5">
         <h1 className="typo-title-lg text-ink">Mon Hangar</h1>

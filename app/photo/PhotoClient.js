@@ -30,6 +30,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import imageCompression from 'browser-image-compression';
 import SkyBackground from '@/components/SkyBackground';
+import BackButton from '@/components/BackButton';
 import RarityTag from '@/components/RarityTag';
 import RarityBadge from '@/components/RarityBadge';
 import { MapPinIcon } from '@/components/icons';
@@ -432,7 +433,8 @@ export default function PhotoClient({ resume = false }) {
 
 function IdleView({ onCamera, onGallery }) {
   return (
-    <div className="flex flex-1 flex-col px-6 py-8">
+    <div className="flex flex-1 flex-col px-6 pt-3 pb-8">
+      <BackButton />
       <div className="flex flex-1 flex-col justify-center gap-3 text-center">
         <h1 className="typo-title-lg text-ink">Scanner un avion</h1>
         <p className="typo-body-lg text-ink-muted">
@@ -738,7 +740,8 @@ function SavedView({ aircraftId, name, rarity, points, onScanAgain }) {
 
 function ResumeFailedView({ onRestart }) {
   return (
-    <div className="flex flex-1 flex-col px-6 py-8">
+    <div className="flex flex-1 flex-col px-6 pt-3 pb-8">
+      <BackButton />
       <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center" role="alert">
         <CameraIcon className="h-10 w-10 text-brand-blue" />
         <h1 className="typo-title-md text-ink">Reprenez la photo</h1>
@@ -834,7 +837,8 @@ function SuggestionRow({ id, fiche, onChoose }) {
 
 function ErrorView({ message, onRetry, onRestart }) {
   return (
-    <div className="flex flex-1 flex-col px-6 py-8">
+    <div className="flex flex-1 flex-col px-6 pt-3 pb-8">
+      <BackButton />
       <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center" role="alert">
         <AlertIcon className="h-10 w-10 text-danger" />
         <h1 className="typo-title-md text-ink">Oups, ça n’a pas marché</h1>

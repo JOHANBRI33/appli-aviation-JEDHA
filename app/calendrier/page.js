@@ -10,6 +10,7 @@
  */
 
 import SkyBackground from '@/components/SkyBackground';
+import BackButton from '@/components/BackButton';
 import { EVENTS, SEASON } from '@/lib/evenements';
 import CalendrierClient from './CalendrierClient';
 
@@ -26,6 +27,8 @@ export default function CalendrierPage() {
   return (
     <main className="relative mx-auto flex w-full max-w-md flex-1 flex-col px-6 pt-3 pb-8">
       <SkyBackground />
+
+      <BackButton />
 
       <header className="flex flex-col gap-0.5 pb-4.5">
         <h1 className="typo-title-lg text-ink">Shows &amp; meetings</h1>
