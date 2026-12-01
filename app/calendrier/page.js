@@ -4,13 +4,14 @@
  * Écran « Shows & meetings » (écran 12 du Figma « Écrans MVP ») : les
  * meetings et salons aériens de la saison, filtrables par mois.
  *
- * Les événements viennent de lib/evenements.js (liste écrite à la main,
- * vérifiée auprès des organisateurs). Le filtre par mois est dans le
- * composant client CalendrierClient.
+ * Les événements viennent de la table Supabase « events » (lib/evenements.js) :
+ * saisis par l'équipe ou repérés chaque semaine sur OpenAgenda, et toujours
+ * relus avant d'apparaître. Le filtre par mois est dans le composant client
+ * CalendrierClient.
  */
 
 import SkyBackground from '@/components/SkyBackground';
-import { EVENTS, SEASON } from '@/lib/evenements';
+import { getSeasonEvents, SEASON } from '@/lib/evenements';
 import CalendrierClient from './CalendrierClient';
 
 export const metadata = { title: 'Shows & meetings — Flight Hunter' };
@@ -20,8 +21,8 @@ function byDate(a, b) {
   return a.month - b.month || (a.start ?? '').localeCompare(b.start ?? '');
 }
 
-export default function CalendrierPage() {
-  const events = [...EVENTS].sort(byDate);
+export default async function CalendrierPage() {
+  const events = (await getSeasonEvents()).sort(byDate);
 
   return (
     <main className="relative mx-auto flex w-full max-w-md flex-1 flex-col px-6 pt-3 pb-8">
@@ -35,8 +36,8 @@ export default function CalendrierPage() {
       <CalendrierClient events={events} />
 
       <p className="typo-credit pt-6 text-ink-muted">
-        Dates annoncées par les organisateurs, vérifiées le 16/11/2026. Elles peuvent changer :
-        consulte le site officiel avant de partir.
+        Dates annoncées par les organisateurs ou repérées sur OpenAgenda, relues par l’équipe.
+        Elles peuvent changer : consulte le site officiel avant de partir.
       </p>
     </main>
   );

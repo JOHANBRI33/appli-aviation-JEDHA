@@ -8,7 +8,7 @@
  * Les filtres proposés sont les mois qui ont au moins un événement.
  *
  * Props :
- *   events  {object[]}  événements de lib/evenements.js, déjà triés par date
+ *   events  {object[]}  événements de la table events (lib/evenements.js), déjà triés par date
  */
 
 import { useState } from 'react';
