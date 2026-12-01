@@ -50,7 +50,7 @@ Priorité absolue : une boucle simple qui marche de bout en bout, plutôt que be
   - `components/HomeLogoLink.js` : logo cliquable en haut à droite (Rechercher, Shows & meetings) qui ramène à l'accueil, avec un halo à l'arrivée (`animate-halo`) ; masqué sur ordinateur
   - `components/TopNav.js` : barre de navigation du haut, sur ordinateur (lg: 1024 px et plus) ; la barre du bas (BottomNav) est masquée
   - `components/CollectibleCard.js` : carte à collectionner (recto, verso, retournement), cadre en métal selon la rareté
-- `public/` : logo (`logo-flight-hunter.png`), icônes de l'appli (`icons/`), nuages du fond ciel (`sky-clouds.svg`) ; `sw.js` (service worker : page `hors-ligne.html` quand le téléphone n'a pas de réseau, rien d'autre en cache) ; `.well-known/assetlinks.json` (lien entre le site et l'appli Android, à ajouter après la génération de l'APK)
+- `public/` : logo (`logo-flight-hunter.png`), icônes de l'appli (`icons/`), nuages du fond ciel (`sky-clouds.svg`) ; `sw.js` (service worker : page `hors-ligne.html` quand le téléphone n'a pas de réseau, rien d'autre en cache) ; `.well-known/assetlinks.json` (lien entre le site et l'appli Android `net.flighthunter.app` : empreinte de la clé de signature)
 - `components/ServiceWorkerRegister.js` : enregistre `public/sw.js` (production seulement), placé dans `app/layout.js`
 - `app/manifest.js` : manifeste de l'appli installable (nom, icônes, couleurs) ; base de l'appli Android : garder `id` et `start_url` à `/`
 - `proxy.js` (remplace `middleware.js` dans Next 16) : rafraîchit la session Supabase et renvoie vers `/connexion` les pages protégées (`/`, `/hangar`, `/classement`)
