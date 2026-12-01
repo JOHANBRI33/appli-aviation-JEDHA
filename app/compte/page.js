@@ -2,7 +2,8 @@
  * app/compte/page.js — Server Component
  *
  * Écran « Mon compte » : pseudo et email de l'utilisateur, « Changer mon mot
- * de passe » et « Se déconnecter ».
+ * de passe », « Se déconnecter » et, tout en bas, « Supprimer mon compte »
+ * (écran de confirmation /compte/supprimer).
  * Accès : pastille ronde à côté des points sur l'accueil, et icône à droite
  * de la barre du haut sur ordinateur.
  *
@@ -84,6 +85,14 @@ async function CompteContent() {
           Se déconnecter
         </button>
       </form>
+
+      {/* Tout en bas, discret : la suppression demande une confirmation sur l'écran suivant */}
+      <Link
+        href="/compte/supprimer"
+        className="typo-body-sm mx-auto mt-6 flex min-h-11 items-center px-3 font-semibold text-danger underline-offset-4 hover:underline"
+      >
+        Supprimer mon compte
+      </Link>
     </div>
   );
 }

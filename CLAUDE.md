@@ -34,7 +34,7 @@ Priorité absolue : une boucle simple qui marche de bout en bout, plutôt que be
   - `app/labo/` : page de test de reconnaissance (dev uniquement)
   - `app/avions/[id]/` : fiche d'un avion ; en bas, « Ajouter à ma collection », ou la prise de vue de l'utilisateur si on vient du Hangar (`?depuis=hangar`)
   - `app/photo/` : prise de photo, résultat et « Ajouter à mon Hangar » (connexion obligatoire) ; `reprise.js` garde le résultat dans sessionStorage si la session expire avant l'ajout
-  - `app/compte/` : « Mon compte » (connexion obligatoire) : pseudo, email, « Changer mon mot de passe » (`/nouveau-mot-de-passe`) et « Se déconnecter » ; accès par le bouton rond à côté des points sur l'accueil, et l'icône à droite de la barre du haut sur ordinateur
+  - `app/compte/` : « Mon compte » (connexion obligatoire) : pseudo, email, « Changer mon mot de passe » (`/nouveau-mot-de-passe`), « Se déconnecter » et « Supprimer mon compte » (`app/compte/supprimer/` : on retape son pseudo ; Server Action `deleteAccount` dans `app/compte/actions.js` : photos effacées avec la session, puis compte supprimé avec la clé service_role, profil et Hangar en cascade) ; accès par le bouton rond à côté des points sur l'accueil, et l'icône à droite de la barre du haut sur ordinateur
   - `app/hangar/` : Hangar de l'utilisateur (vrais avions vus et collection, score, badges) ; `actions.js` : Server Actions « Retirer de mon Hangar » et « Ajouter à ma collection »
   - `app/connexion/`, `app/inscription/` : connexion et inscription (email, mot de passe, pseudo) ; `app/auth/actions.js` : Server Actions signUp, signIn, signOut ; `app/auth/confirm/` : lien de confirmation envoyé par email
   - `app/mot-de-passe-oublie/` : « Mot de passe oublié » (lien depuis /connexion) : envoie le lien de réinitialisation (Server Action `requestPasswordReset`) ; le lien ouvre la session via `app/auth/confirm`, puis `app/nouveau-mot-de-passe/` (Server Action `updatePassword`, puis accueil). Le cookie `RESET_COOKIE` (`lib/redirection.js`) dit à `/auth/confirm` qu'un lien `?code=…` vient d'une réinitialisation
@@ -211,7 +211,7 @@ La référence est la charte « Flight Hunter » et le Figma « Appli aviation �
 
 - Aucune clé dans le code. Les secrets sont dans `.env.local`, jamais commité :
   - `NEXT_PUBLIC_SUPABASE_URL` et `NEXT_PUBLIC_SUPABASE_ANON_KEY` (publiques)
-  - `SUPABASE_SERVICE_ROLE_KEY` (serveur uniquement : ajout automatique d'avions au catalogue, à déclarer aussi sur Vercel)
+  - `SUPABASE_SERVICE_ROLE_KEY` (serveur uniquement : ajout automatique d'avions au catalogue, import du Calendrier et suppression de compte, à déclarer aussi sur Vercel)
   - `VISION_API_KEY` (serveur uniquement)
   - `CRON_SECRET` (serveur uniquement : protège `/api/evenements/import`, à déclarer aussi sur Vercel, qui l'envoie à la tâche automatique). Lancer l'import à la main : `curl -H "Authorization: Bearer <CRON_SECRET>" http://localhost:3000/api/evenements/import`
 - L'IA de vision n'est appelée que depuis `app/api/`, jamais depuis le navigateur.
@@ -221,7 +221,7 @@ La référence est la charte « Flight Hunter » et le Figma « Appli aviation �
 - L'avion reconnu est désigné par son identifiant du catalogue (`b747`), sinon par son numéro Wikidata (`Q179`, si l'ajout au catalogue n'a pas eu lieu), sinon par le nom donné par Gemini. La fiche renvoyée a les mêmes champs que la table `aircraft`, et sa rareté suit la même règle (`units_built`). Nombre d'exemplaires inconnu → rareté 3 (Or), décision d'équipe du 16/11/2026.
 - Wikidata bloque les appels trop nombreux : une seule fiche cherchée par photo (celle de l'avion reconnu), jamais de recherches en rafale.
 - Row Level Security activée sur toutes les tables Supabase : un utilisateur ne lit et n'écrit que ses propres captures. La table `aircraft` est en lecture publique (anon + authenticated).
-- La clé service_role n'est pas utilisée pour les données des utilisateurs : profils, captures et photos passent toujours par la session de l'utilisateur et la RLS. Chaque Server Action et route vérifie elle-même la session (`lib/auth.js`), sans compter sur `proxy.js`.
+- La clé service_role n'est pas utilisée pour les données des utilisateurs : profils, captures et photos passent toujours par la session de l'utilisateur et la RLS. Seule exception : « Supprimer mon compte » supprime la ligne `auth.users` de l'appelant (id lu dans sa session), ce que Supabase ne permet qu'avec cette clé. Chaque Server Action et route vérifie elle-même la session (`lib/auth.js`), sans compter sur `proxy.js`.
 - Connexion obligatoire pour analyser une photo : `/api/identifier` renvoie 401 sans session (quota Gemini).
 - Partage d'une carte : texte seul, sans lien (la carte est privée).
 - Calendrier : jamais de scraping de sites de meetings (Milavia, thisisflight…) ; les sources automatiques passent par une API ouverte (OpenAgenda) et chaque événement est relu avant d'être affiché.
@@ -243,10 +243,6 @@ APK généré avec [PWABuilder](https://www.pwabuilder.com) à partir de https:/
 - Toute mise à jour du site arrive dans l'appli sans réinstaller l'APK. Regénérer l'APK seulement si le nom, l'icône, les couleurs ou l'adresse changent.
 - La clé de signature (`signing.keystore`) et ses mots de passe, fournis par PWABuilder, ne vont **jamais** dans le dépôt : ils sont gardés hors de GitHub par l'équipe. Sans eux, impossible de publier une mise à jour de l'APK sous le même nom.
 - `public/.well-known/assetlinks.json` contient l'empreinte SHA-256 de cette clé : sans lui, l'appli affiche une barre d'adresse en haut.
-
-## À faire avant lancement public
-
-- Suppression de compte avec ses photos (RGPD).
 
 ## Améliorations futures
 
