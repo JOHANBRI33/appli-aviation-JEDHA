@@ -38,7 +38,7 @@ Priorité absolue : une boucle simple qui marche de bout en bout, plutôt que be
   - `app/connexion/`, `app/inscription/` : connexion et inscription (email, mot de passe, pseudo) ; `app/auth/actions.js` : Server Actions signUp, signIn, signOut ; `app/auth/confirm/` : lien de confirmation envoyé par email
   - `app/mot-de-passe-oublie/` : « Mot de passe oublié » (lien depuis /connexion) : envoie le lien de réinitialisation (Server Action `requestPasswordReset`) ; le lien ouvre la session via `app/auth/confirm`, puis `app/nouveau-mot-de-passe/` (Server Action `updatePassword`, puis accueil). Le cookie `RESET_COOKIE` (`lib/redirection.js`) dit à `/auth/confirm` qu'un lien `?code=…` vient d'une réinitialisation
   - `app/choisir-pseudo/` : « Choisis ton pseudo » pour un compte connecté sans profil (créé avant la migration 003) ; `/hangar`, `/photo` et « Ajouter à ma collection » y renvoient (`requireProfile` dans `lib/auth.js`)
-  - `app/calendrier/` : meetings et salons de la saison, filtrables par mois (écran 12), lus dans la table `events`
+  - `app/calendrier/` : meetings et salons à venir, filtrables par mois (écran 12), lus dans la table `events` ; les événements terminés disparaissent seuls, le sous-titre (« Saison 2027 ») et les filtres (« Mai 2028 » s'il y a plusieurs saisons) suivent les dates ; lien « Site officiel », ou « Voir sur OpenAgenda » pour un événement venu d'OpenAgenda
   - `app/hangar/carte/[id]/` : carte à collectionner d'un avion vu en vrai (écrans 13 et 13b)
   - `app/classement/` : classement (connexion obligatoire) : appelle `get_leaderboard(100)` avec la session de l'utilisateur, podium des 3 premiers puis liste jusqu'au 20e, ligne de l'utilisateur surlignée (pseudo comparé sans tenir compte des majuscules) ; hors du top 20, encadré « Toi : 34e · 150 pts » (« pas encore classé » et invitation à scanner s'il n'a vu aucun avion). À égalité de score, même rang (1, 2, 2, 4) sans changer l'ordre de la fonction. Accès depuis l'accueil, le Hangar et la barre du haut (pas dans la barre du bas)
   - `app/api/identifier/` : route serveur de reconnaissance (Gemini, puis fiche du catalogue Supabase ou de Wikidata)
@@ -60,7 +60,7 @@ Priorité absolue : une boucle simple qui marche de bout en bout, plutôt que be
 - `lib/catalogue.js` : recherche d'un avion dans la table `aircraft` par ses alias, ajout automatique d'un avion trouvé sur Wikidata
 - `lib/identification.js` : appel à Gemini. `identifyAircraftFree` (identification libre, utilisée par l'appli) ; `identifyAircraft` + `loadCatalogue` (mode catalogue, gardé pour `npm run test:vision`)
 - `lib/wikidata.js` : fiche d'un avion depuis son nom (recherche Wikidata, données techniques, photo Commons, résumé Wikipédia, rareté), gardée en mémoire 24 h ; `parseAircraft` et `toAircraftRow` sont partagés avec le script d'import
-- `lib/evenements.js` : `getSeasonEvents()`, événements relus de la saison (`SEASON`), lus dans la table `events` et mis en cache une heure
+- `lib/evenements.js` : `getUpcomingEvents()`, événements relus et à venir (dernier jour pas encore passé, à l'heure de Paris ; sans dates : jusqu'à la fin de leur mois), toutes saisons confondues, lus dans la table `events` et mis en cache une heure
 - `lib/openagenda.js` : recherche des meetings aériens à venir sur OpenAgenda (API publique Opendatasoft, sans clé), triés par titre
 - `lib/points.js` : barème de la rareté (niveau, points, badge)
 - `components/RarityTag.js` et `components/RarityBadge.js` : étiquette et badge ailé de rareté
