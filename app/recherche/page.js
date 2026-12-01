@@ -15,6 +15,7 @@ import { cacheLife } from 'next/cache';
 import { createClient } from '@supabase/supabase-js';
 import SkyBackground from '@/components/SkyBackground';
 import BackButton from '@/components/BackButton';
+import HomeLogoLink from '@/components/HomeLogoLink';
 import RechercheClient from './RechercheClient';
 
 export const metadata = { title: 'Rechercher — Flight Hunter' };
@@ -45,7 +46,11 @@ export default function RecherchePage() {
     <main className="relative mx-auto flex w-full max-w-md flex-1 flex-col px-6 pt-3 pb-8 lg:max-w-3xl lg:pt-8">
       <SkyBackground />
 
-      <BackButton />
+      {/* Retour à gauche, logo vers l'accueil à droite */}
+      <div className="flex items-center justify-between">
+        <BackButton />
+        <HomeLogoLink />
+      </div>
 
       <header className="pb-4.5">
         <h1 className="typo-title-lg text-ink">Rechercher</h1>
