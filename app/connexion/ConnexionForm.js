@@ -28,9 +28,17 @@ export default function ConnexionForm() {
   const [state, formAction, pending] = useActionState(signIn, null)
 
   const error = state?.error ?? URL_ERRORS[searchParams.get('erreur')]
+  // Retour ici après « Supprimer mon compte » (app/compte/actions.js)
+  const accountDeleted = searchParams.get('compte') === 'supprime' && !state
 
   return (
     <form action={formAction} className="flex flex-col gap-4">
+      {accountDeleted && (
+        <p role="status" className="typo-body-sm rounded-sm bg-success-soft p-3 text-success">
+          Ton compte et toutes tes données ont bien été supprimés.
+        </p>
+      )}
+
       {/* Page où revenir après la connexion */}
       <input type="hidden" name="suivant" value={next} />
 
