@@ -21,7 +21,7 @@ import Link from 'next/link';
 import { connection } from 'next/server';
 import SkyBackground from '@/components/SkyBackground';
 import {
-  CameraIcon, WarehouseIcon, SearchIcon, CalendarIcon, ChevronRightIcon,
+  CameraIcon, WarehouseIcon, SearchIcon, CalendarIcon, ChevronRightIcon, TrophyIcon,
 } from '@/components/icons';
 import HangarTile from '@/components/HangarTile';
 import { getMyProfile, requireUser } from '@/lib/auth';
@@ -162,12 +162,12 @@ function HomeView({ pseudo = null, points = null, hangarText = 'Ta collection d�
         )}
       </header>
 
-      <nav aria-label="Accès rapides" className="flex flex-col gap-3 lg:grid lg:grid-cols-3">
+      <nav aria-label="Accès rapides" className="flex flex-col gap-3 lg:grid lg:grid-cols-2">
         {/* Carte principale : Scanner un avion */}
         <Link
           href="/photo"
           className="flex items-center gap-3.5 rounded-lg bg-brand-blue px-[18px] py-[22px]
-                     text-on-brand active:bg-brand-blue-strong lg:col-span-3"
+                     text-on-brand active:bg-brand-blue-strong lg:col-span-2"
         >
           <span className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-md bg-brand-blue-strong">
             <CameraIcon className="h-[26px] w-[26px]" />
@@ -182,6 +182,7 @@ function HomeView({ pseudo = null, points = null, hangarText = 'Ta collection d�
         <ActionCard href="/hangar"     Icon={WarehouseIcon} title="Mon Hangar"           text={hangarText} />
         <ActionCard href="/recherche"  Icon={SearchIcon}    title="Rechercher par type"  text="Fiches, constructeurs, caractéristiques" />
         <ActionCard href="/calendrier" Icon={CalendarIcon}  title="Calendrier des shows" text="Meetings et shows aériens à venir" />
+        <ActionCard href="/classement" Icon={TrophyIcon}    title="Classement"           text="Ta place parmi les chasseurs d’avions" />
       </nav>
 
       {recent && <RecentCaptures recent={recent} />}
