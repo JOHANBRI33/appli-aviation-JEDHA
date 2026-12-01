@@ -46,11 +46,11 @@ Priorité absolue : une boucle simple qui marche de bout en bout, plutôt que be
   - `app/api/evenements/import/` : tâche automatique du Calendrier (chaque lundi, `vercel.json`) : ajoute les meetings repérés sur OpenAgenda dans `events` avec `verified = false` ; protégée par `CRON_SECRET`
 - `components/` : composants réutilisables
   - `components/AircraftCard.js` : carte fiche avion (photo + données techniques)
-  - `components/SkyBackground.js` : fond ciel avec nuages des écrans principaux
+  - `components/SkyBackground.js` : fond ciel animé des écrans principaux (dégradé, grands nuages qui dérivent, petits nuages lointains qui défilent de droite à gauche) ; `components/SkyFlyers.js` : un appareil passe de temps en temps derrière les nuages (hélice, ligne, militaire, hélicoptère en diagonale, oiseaux), rien si l'utilisateur a demandé moins d'animations
   - `components/HomeLogoLink.js` : logo cliquable en haut à droite (Rechercher, Shows & meetings) qui ramène à l'accueil, avec un halo à l'arrivée (`animate-halo`) ; masqué sur ordinateur
   - `components/TopNav.js` : barre de navigation du haut, sur ordinateur (lg: 1024 px et plus) ; la barre du bas (BottomNav) est masquée
   - `components/CollectibleCard.js` : carte à collectionner (recto, verso, retournement), cadre en métal selon la rareté
-- `public/` : logo (`logo-flight-hunter.png`), icônes de l'appli (`icons/`), nuages du fond ciel (`sky-clouds.svg`) ; `sw.js` (service worker : page `hors-ligne.html` quand le téléphone n'a pas de réseau, rien d'autre en cache) ; `.well-known/assetlinks.json` (lien entre le site et l'appli Android `net.flighthunter.app` : empreinte de la clé de signature)
+- `public/` : logo (`logo-flight-hunter.png`), icônes de l'appli (`icons/`) ; `sw.js` (service worker : page `hors-ligne.html` quand le téléphone n'a pas de réseau, rien d'autre en cache) ; `.well-known/assetlinks.json` (lien entre le site et l'appli Android `net.flighthunter.app` : empreinte de la clé de signature)
 - `components/ServiceWorkerRegister.js` : enregistre `public/sw.js` (production seulement), placé dans `app/layout.js`
 - `app/manifest.js` : manifeste de l'appli installable (nom, icônes, couleurs) ; base de l'appli Android : garder `id` et `start_url` à `/`
 - `proxy.js` (remplace `middleware.js` dans Next 16) : rafraîchit la session Supabase et renvoie vers `/connexion` les pages protégées (`/`, `/hangar`, `/classement`)
