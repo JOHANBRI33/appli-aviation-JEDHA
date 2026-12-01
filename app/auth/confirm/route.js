@@ -5,6 +5,10 @@
  * On échange le contenu du lien contre une session (l'utilisateur est alors
  * connecté), puis on l'envoie sur son Hangar.
  *
+ * Même chose pour « Mot de passe oublié » : le lien ouvre la session, puis
+ * l'écran /nouveau-mot-de-passe (type=recovery, ou cookie RESET_COOKIE posé
+ * par requestPasswordReset quand le lien est au format ?code=…).
+ *
  * Deux formes de lien sont acceptées :
  *   - ?token_hash=…&type=email : modèle d'email personnalisé (recommandé),
  *     marche même si le mail est ouvert sur un autre appareil ;
@@ -12,12 +16,13 @@
  *     dans le navigateur qui a servi à s'inscrire.
  */
 
+import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
-import { safeNextPath } from '@/lib/redirection'
+import { safeNextPath, RESET_COOKIE } from '@/lib/redirection'
 
-// Types de lien gérés ici (inscription uniquement pour le MVP)
-const ACCEPTED_TYPES = new Set(['email', 'signup'])
+// Types de lien gérés ici : inscription, et réinitialisation du mot de passe
+const ACCEPTED_TYPES = new Set(['email', 'signup', 'recovery'])
 
 export async function GET(request) {
   const { searchParams } = new URL(request.url)
@@ -37,11 +42,15 @@ export async function GET(request) {
     error = { message: 'lien incomplet' }
   }
 
+  const cookieStore = await cookies()
+  const isReset = type === 'recovery' || cookieStore.has(RESET_COOKIE)
+  cookieStore.delete(RESET_COOKIE)
+
   if (error) {
     console.warn('/auth/confirm : lien refusé :', error.message)
     // Lien expiré, déjà utilisé ou ouvert dans un autre navigateur
-    redirect('/connexion?erreur=lien')
+    redirect(isReset ? '/connexion?erreur=lien-mot-de-passe' : '/connexion?erreur=lien')
   }
 
-  redirect(next)
+  redirect(isReset ? '/nouveau-mot-de-passe' : next)
 }
