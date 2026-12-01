@@ -11,6 +11,7 @@ import { Suspense } from 'react'
 import BottomNav from '@/components/BottomNav'
 import TopNav from '@/components/TopNav'
 import { NavigationTracker } from '@/components/BackButton'
+import ServiceWorkerRegister from '@/components/ServiceWorkerRegister'
 import './globals.css'
 
 // Titres et nom des avions
@@ -65,6 +66,8 @@ export default function RootLayout({ children }) {
           {/* Écrans visités, pour le bouton Retour (components/BackButton.js) */}
           <NavigationTracker />
         </Suspense>
+        {/* Page « Pas de connexion » hors réseau (public/sw.js), pour l'appli Android */}
+        <ServiceWorkerRegister />
       </body>
     </html>
   )

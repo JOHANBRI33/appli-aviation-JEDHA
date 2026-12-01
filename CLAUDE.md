@@ -50,7 +50,9 @@ Priorité absolue : une boucle simple qui marche de bout en bout, plutôt que be
   - `components/HomeLogoLink.js` : logo cliquable en haut à droite (Rechercher, Shows & meetings) qui ramène à l'accueil, avec un halo à l'arrivée (`animate-halo`) ; masqué sur ordinateur
   - `components/TopNav.js` : barre de navigation du haut, sur ordinateur (lg: 1024 px et plus) ; la barre du bas (BottomNav) est masquée
   - `components/CollectibleCard.js` : carte à collectionner (recto, verso, retournement), cadre en métal selon la rareté
-- `public/` : logo (`logo-flight-hunter.png`), icônes de l'appli (`icons/`), nuages du fond ciel (`sky-clouds.svg`)
+- `public/` : logo (`logo-flight-hunter.png`), icônes de l'appli (`icons/`), nuages du fond ciel (`sky-clouds.svg`) ; `sw.js` (service worker : page `hors-ligne.html` quand le téléphone n'a pas de réseau, rien d'autre en cache) ; `.well-known/assetlinks.json` (lien entre le site et l'appli Android, à ajouter après la génération de l'APK)
+- `components/ServiceWorkerRegister.js` : enregistre `public/sw.js` (production seulement), placé dans `app/layout.js`
+- `app/manifest.js` : manifeste de l'appli installable (nom, icônes, couleurs) ; base de l'appli Android : garder `id` et `start_url` à `/`
 - `proxy.js` (remplace `middleware.js` dans Next 16) : rafraîchit la session Supabase et renvoie vers `/connexion` les pages protégées (`/`, `/hangar`, `/classement`)
 - `lib/supabase/` : clients Supabase (navigateur, serveur, `proxy.js` pour la session, et `admin.js` avec la clé service_role, serveur uniquement)
 - `lib/auth.js` : `getCurrentUser`, `requireUser`, `getMyProfile` (pseudo lu dans `profiles`), serveur uniquement
@@ -232,6 +234,14 @@ La référence est la charte « Flight Hunter » et le Figma « Appli aviation �
 - Ne pas toucher aux fichiers hors du périmètre de la tâche sans le signaler.
 - Pas de refonte globale ni de changement de stack sans décision d'équipe.
 - Messages de commit en français, au présent : « ajoute l'écran fiche avion ».
+
+## Appli Android
+
+APK généré avec [PWABuilder](https://www.pwabuilder.com) à partir de https://www.flighthunter.net (Trusted Web Activity : le site s'affiche en plein écran dans une vraie appli Android, via Chrome). Pas de Play Store pour l'instant (décision du 01/12/2026) : l'APK s'installe directement sur les téléphones.
+
+- Toute mise à jour du site arrive dans l'appli sans réinstaller l'APK. Regénérer l'APK seulement si le nom, l'icône, les couleurs ou l'adresse changent.
+- La clé de signature (`signing.keystore`) et ses mots de passe, fournis par PWABuilder, ne vont **jamais** dans le dépôt : ils sont gardés hors de GitHub par l'équipe. Sans eux, impossible de publier une mise à jour de l'APK sous le même nom.
+- `public/.well-known/assetlinks.json` contient l'empreinte SHA-256 de cette clé : sans lui, l'appli affiche une barre d'adresse en haut.
 
 ## À faire avant lancement public
 
