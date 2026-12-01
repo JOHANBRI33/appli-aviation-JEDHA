@@ -68,6 +68,17 @@
   --shadow-scan: 0 6px 14px rgb(30 91 255 / 0.35);  /* bouton Scanner de la navigation */
   --shadow-tab: 0 2px 6px rgb(10 31 79 / 0.12);     /* onglet actif du Hangar */
 
+  /* --------------------------------------------- Animations (classes animate-xxx) */
+  /* Halo bleu qui s'élargit deux fois autour du logo cliquable (HomeLogoLink),
+     pour montrer qu'il se touche. Deux fois seulement : un clignotement sans fin
+     gêne la lecture. Toujours avec motion-safe: (rien si l'utilisateur a
+     demandé moins d'animations). */
+  --animate-halo: halo 1.6s ease-out 0.4s 2;
+  @keyframes halo {
+    0%   { box-shadow: 0 0 0 0 rgb(30 91 255 / 0.45); }
+    100% { box-shadow: 0 0 0 12px rgb(30 91 255 / 0); }
+  }
+
   /*
    * Espacements : la grille Tailwind est déjà celle de la charte (4 px).
    * space-3 = p-3 / gap-3 = 12 px, space-4 = p-4 = 16 px, space-6 = px-6 = 24 px.
