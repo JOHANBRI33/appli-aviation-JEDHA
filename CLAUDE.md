@@ -172,7 +172,7 @@ Les meetings et salons de l'écran Calendrier. Deux sources (décision d'équipe
 
 - RLS : lecture publique des lignes `verified AND visible` ; aucune écriture pour anon / authenticated. Seule la route d'import écrit (clé service_role), et seulement des lignes nouvelles : un événement déjà relu ou écarté n'est jamais modifié.
 - Relire une proposition : Table Editor → `events`, filtre `verified = false`. Vrai meeting : corriger le nom ou le lieu si besoin, puis `verified = true`. Faux positif : `visible = false` (ne pas supprimer la ligne, sinon l'import la repropose).
-- Un événement validé apparaît à l'écran au plus tard une heure après (cache de `getSeasonEvents`).
+- Un événement validé apparaît à l'écran au plus tard une heure après (cache de `getUpcomingEvents`).
 
 ## Conventions
 
