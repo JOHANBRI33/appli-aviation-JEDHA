@@ -5,7 +5,8 @@
  *
  * Parcours « Scanner un avion » (Figma « Écrans MVP », écrans 03 à 05).
  * Étapes (variable `step`) :
- *   1. 'idle'    : choix entre appareil photo et galerie (fond ciel)
+ *   1. 'idle'    : choix entre appareil photo et galerie (fond ciel) ; sur
+ *                  ordinateur, zone où glisser la photo d'un appareil photo
  *   2. 'loading' : écran 03 « Analyse en cours… » — la photo est réduite à
  *                  1024 px puis envoyée à /api/identifier ; bouton Annuler
  *   3. 'result'  : - confiance ≥ 70 % → l'avion reconnu
@@ -30,6 +31,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import imageCompression from 'browser-image-compression';
 import SkyBackground from '@/components/SkyBackground';
+import BackButton from '@/components/BackButton';
 import RarityTag from '@/components/RarityTag';
 import RarityBadge from '@/components/RarityBadge';
 import { MapPinIcon } from '@/components/icons';
@@ -360,7 +362,7 @@ export default function PhotoClient({ resume = false }) {
   }
 
   return (
-    <main className="relative mx-auto flex min-h-dvh w-full max-w-md flex-col">
+    <main className="relative mx-auto flex min-h-dvh w-full max-w-md flex-col lg:min-h-0 lg:flex-1 lg:max-w-2xl">
       {/* Fond ciel : partout sauf pendant l'analyse (écran bleu nuit) */}
       {step !== 'loading' && <SkyBackground />}
 
@@ -385,6 +387,7 @@ export default function PhotoClient({ resume = false }) {
         <IdleView
           onCamera={() => cameraInputRef.current?.click()}
           onGallery={() => galleryInputRef.current?.click()}
+          onDropFile={analyse}
         />
       )}
 
@@ -430,9 +433,19 @@ export default function PhotoClient({ resume = false }) {
 
 // ─── Étape 1 : choix de la photo ─────────────────────────────────────────────
 
-function IdleView({ onCamera, onGallery }) {
+function IdleView({ onCamera, onGallery, onDropFile }) {
+  const [dragging, setDragging] = useState(false);
+
+  function onDrop(event) {
+    event.preventDefault();
+    setDragging(false);
+    const file = event.dataTransfer.files?.[0];
+    if (file) onDropFile(file);
+  }
+
   return (
-    <div className="flex flex-1 flex-col px-6 py-8">
+    <div className="flex flex-1 flex-col px-6 pt-3 pb-8">
+      <BackButton />
       <div className="flex flex-1 flex-col justify-center gap-3 text-center">
         <h1 className="typo-title-lg text-ink">Scanner un avion</h1>
         <p className="typo-body-lg text-ink-muted">
@@ -440,7 +453,8 @@ function IdleView({ onCamera, onGallery }) {
         </p>
       </div>
 
-      <div className="flex flex-col gap-3.5">
+      {/* Téléphone : appareil photo ou galerie */}
+      <div className="flex flex-col gap-3.5 lg:hidden">
         <button type="button" onClick={onCamera} className={PRIMARY_BUTTON}>
           <CameraIcon />
           Prendre une photo
@@ -448,6 +462,24 @@ function IdleView({ onCamera, onGallery }) {
         <button type="button" onClick={onGallery} className={OUTLINE_BUTTON}>
           <ImageIcon />
           Choisir dans la galerie
+        </button>
+      </div>
+
+      {/* Ordinateur : glisser la photo d'un appareil photo, ou la choisir */}
+      <div
+        onDragOver={event => { event.preventDefault(); setDragging(true); }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={onDrop}
+        className={`hidden flex-col items-center gap-4 rounded-lg border-2 border-dashed px-8 py-12 text-center lg:flex
+                    ${dragging ? 'border-brand-blue bg-brand-blue-soft' : 'border-line bg-surface-raised'}`}
+      >
+        <span className="flex h-16 w-16 items-center justify-center rounded-full bg-brand-blue-soft text-brand-blue">
+          <ImageIcon className="h-8 w-8" />
+        </span>
+        <p className="text-lg font-semibold text-ink">Glisse ici la photo de ton appareil photo</p>
+        <p className="typo-body-sm max-w-sm text-ink-muted">JPEG, PNG ou HEIC, depuis ta carte mémoire ou ton ordinateur.</p>
+        <button type="button" onClick={onGallery} className={`${PRIMARY_BUTTON} max-w-xs`}>
+          Choisir une photo sur l’ordinateur
         </button>
       </div>
     </div>
@@ -738,7 +770,8 @@ function SavedView({ aircraftId, name, rarity, points, onScanAgain }) {
 
 function ResumeFailedView({ onRestart }) {
   return (
-    <div className="flex flex-1 flex-col px-6 py-8">
+    <div className="flex flex-1 flex-col px-6 pt-3 pb-8">
+      <BackButton />
       <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center" role="alert">
         <CameraIcon className="h-10 w-10 text-brand-blue" />
         <h1 className="typo-title-md text-ink">Reprenez la photo</h1>
@@ -834,7 +867,8 @@ function SuggestionRow({ id, fiche, onChoose }) {
 
 function ErrorView({ message, onRetry, onRestart }) {
   return (
-    <div className="flex flex-1 flex-col px-6 py-8">
+    <div className="flex flex-1 flex-col px-6 pt-3 pb-8">
+      <BackButton />
       <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center" role="alert">
         <AlertIcon className="h-10 w-10 text-danger" />
         <h1 className="typo-title-md text-ink">Oups, ça n’a pas marché</h1>
