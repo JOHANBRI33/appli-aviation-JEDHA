@@ -11,7 +11,8 @@
  * 5 km avant d'être envoyée à adsb.lol, jamais enregistrée ni écrite dans
  * les journaux.
  *
- * Réponse 200 : { now, center, radiusKm, aircraft: [...] }
+ * Réponse 200 : { now, center, radiusKm, aircraft: [...] } ; chaque avion a
+ *   un champ catalogue = { id, name, rarity } (table aircraft_icao_types) ou null.
  *   now = heure des données d'adsb.lol (ms), pour « Mis à jour il y a X s ».
  * Erreurs : { error } avec 400, 401, 429 (+ retryAfter en secondes), 502, 504.
  */
@@ -19,6 +20,7 @@
 import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
 import { FlightsError, getFlightsAround } from '@/lib/adsb';
+import { getIcaoTypeMap } from '@/lib/codes-oaci';
 
 export async function GET(request) {
   const user = await getCurrentUser();
@@ -41,9 +43,21 @@ export async function GET(request) {
   }
 
   try {
-    const data = await getFlightsAround(lat, lon);
+    // Les deux lectures sont indépendantes : lancées en même temps
+    const [data, byIcaoType] = await Promise.all([
+      getFlightsAround(lat, lon),
+      getIcaoTypeMap(),
+    ]);
+
+    // Chaque avion reçoit sa fiche du catalogue ({ id, name, rarity }) si
+    // son code de type OACI est connu, sinon null
+    const aircraft = data.aircraft.map(plane => ({
+      ...plane,
+      catalogue: (plane.icaoType && byIcaoType[plane.icaoType]) || null,
+    }));
+
     // Réponse propre à l'utilisateur : jamais gardée par un cache partagé
-    return NextResponse.json(data, { headers: { 'Cache-Control': 'private, no-store' } });
+    return NextResponse.json({ ...data, aircraft }, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch (error) {
     if (error instanceof FlightsError) {
       const headers = error.retryAfter ? { 'Retry-After': String(error.retryAfter) } : undefined;
