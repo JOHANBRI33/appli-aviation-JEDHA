@@ -1,6 +1,6 @@
 -- =============================================================================
--- Migration 006 : code OACI relié au modèle exact ou à un avion de la même famille
--- À exécuter APRÈS 005, dans l'éditeur SQL de Supabase (avant icao_types.sql).
+-- Migration 007 : code OACI relié au modèle exact ou à un avion de la même famille
+-- À exécuter APRÈS 006, dans l'éditeur SQL de Supabase (avant icao_types.sql).
 --
 -- Certains codes n'ont pas de fiche à eux et pointent vers un avion de la
 -- même famille (A319 → fiche Airbus A320). La carte /ciel affiche alors le

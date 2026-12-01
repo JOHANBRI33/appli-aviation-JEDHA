@@ -18,6 +18,7 @@ import { safeNextPath } from '@/lib/redirection'
 // Messages affichés quand on arrive ici avec ?erreur=…
 const URL_ERRORS = {
   lien: 'Ce lien de confirmation a expiré ou a déjà servi. Connecte-toi, ou inscris-toi à nouveau.',
+  'lien-mot-de-passe': 'Ce lien a expiré, a déjà servi ou a été ouvert dans un autre navigateur. Demande un nouveau lien avec « Mot de passe oublié ».',
 }
 
 export default function ConnexionForm() {
@@ -48,6 +49,12 @@ export default function ConnexionForm() {
         autoComplete="current-password"
         required
       />
+      <Link
+        href="/mot-de-passe-oublie"
+        className="-mt-2 inline-flex min-h-11 items-center self-end text-sm font-semibold text-brand-blue"
+      >
+        Mot de passe oublié ?
+      </Link>
 
       <FormError message={error} />
 

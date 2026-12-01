@@ -10,10 +10,10 @@
  * (sauf le mot de passe), ou redirige en cas de succès.
  */
 
-import { headers } from 'next/headers'
+import { cookies, headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
-import { safeNextPath } from '@/lib/redirection'
+import { safeNextPath, RESET_COOKIE } from '@/lib/redirection'
 
 // Mêmes règles que la base (supabase/migrations/003_users.sql) : on vérifie
 // ici d'abord pour donner un message clair avant d'appeler Supabase.
@@ -30,6 +30,8 @@ const MESSAGES = {
   badCredentials:   'Email ou mot de passe incorrect.',
   emailNotConfirmed:'Confirme d’abord ton adresse email avec le lien reçu par mail.',
   tooManyAttempts:  'Trop de tentatives. Réessaie dans quelques minutes.',
+  passwordMismatch: 'Les deux mots de passe ne sont pas identiques.',
+  samePassword:     'Choisis un mot de passe différent de l’ancien.',
   unknown:          'Une erreur est survenue. Réessaie dans un instant.',
 }
 
@@ -169,6 +171,69 @@ export async function chooseUsername(previousState, formData) {
   }
 
   redirect(next)
+}
+
+// ─── Mot de passe oublié ─────────────────────────────────────────────────────
+
+/**
+ * Envoie le lien de réinitialisation du mot de passe.
+ * Répond toujours « envoyé », que l'adresse ait un compte ou non : on ne
+ * révèle pas quelles adresses sont inscrites.
+ */
+export async function requestPasswordReset(previousState, formData) {
+  const email = field(formData, 'email')
+  const values = { email }
+  if (!EMAIL_PATTERN.test(email)) return { error: MESSAGES.emailInvalid, values }
+
+  const supabase = await createClient()
+  const { error } = await supabase.auth.resetPasswordForEmail(email, {
+    // Même adresse de retour que l'inscription (déjà autorisée dans Supabase)
+    redirectTo: `${await siteOrigin()}/auth/confirm`,
+  })
+
+  if (error) {
+    if (error.code === 'over_email_send_rate_limit' || error.code === 'over_request_rate_limit') {
+      return { error: MESSAGES.tooManyAttempts, values }
+    }
+    // Autre erreur : on la note pour l'équipe, sans rien révéler à l'écran
+    console.error('requestPasswordReset: erreur Supabase :', error.code, error.message)
+  }
+
+  ;(await cookies()).set(RESET_COOKIE, '1', {
+    httpOnly: true, sameSite: 'lax', path: '/', maxAge: 60 * 60, // 1 h, comme le lien
+    secure: process.env.NODE_ENV === 'production', // http://localhost en développement
+  })
+  return { sent: true, values }
+}
+
+/**
+ * Enregistre le nouveau mot de passe. L'utilisateur est connecté : le lien
+ * reçu par mail a ouvert sa session (app/auth/confirm).
+ */
+export async function updatePassword(previousState, formData) {
+  const password = String(formData.get('password') ?? '')
+  const confirmation = String(formData.get('confirmation') ?? '')
+
+  const supabase = await createClient()
+  // Une Server Action est une adresse publique : elle vérifie elle-même la session
+  const { data } = await supabase.auth.getClaims()
+  if (!data?.claims?.sub) redirect('/connexion?erreur=lien-mot-de-passe')
+
+  if (password.length < PASSWORD_MIN_LENGTH) return { error: MESSAGES.passwordTooShort }
+  if (password !== confirmation) return { error: MESSAGES.passwordMismatch }
+
+  const { error } = await supabase.auth.updateUser({ password })
+  if (error) {
+    switch (error.code) {
+      case 'weak_password':           return { error: MESSAGES.passwordTooShort }
+      case 'same_password':           return { error: MESSAGES.samePassword }
+      case 'over_request_rate_limit': return { error: MESSAGES.tooManyAttempts }
+    }
+    console.error('updatePassword: erreur Supabase :', error.code, error.message)
+    return { error: MESSAGES.unknown }
+  }
+
+  redirect('/')
 }
 
 // ─── Déconnexion ─────────────────────────────────────────────────────────────

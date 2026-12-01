@@ -1,6 +1,6 @@
 -- =============================================================================
 -- Données : codes de type OACI → avions du catalogue (table aircraft_icao_types)
--- À exécuter APRÈS les migrations 005 et 006 et le seed aircraft.sql.
+-- À exécuter APRÈS les migrations 006 et 007 et le seed aircraft.sql.
 --
 -- ⚠️  À FAIRE RELIRE PAR LE PO AVANT EXÉCUTION.
 -- Source des codes : ICAO Doc 8643 « Aircraft Type Designators »
@@ -215,7 +215,7 @@ JOIN public.aircraft a ON a.id = v.aircraft_id
 ON CONFLICT (icao_type) DO UPDATE
   SET aircraft_id = EXCLUDED.aircraft_id, match_kind = 'exact', type_name = NULL;
 
--- ── Codes reliés à un avion de la même famille (migration 006) ──────────────
+-- ── Codes reliés à un avion de la même famille (migration 007) ──────────────
 -- La carte affiche type_name (le vrai type) et « Voir la fiche … (même famille) ».
 UPDATE public.aircraft_icao_types AS t
 SET match_kind = 'family', type_name = f.type_name

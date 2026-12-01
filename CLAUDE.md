@@ -38,13 +38,16 @@ Priorité absolue : une boucle simple qui marche de bout en bout, plutôt que be
   - `app/photo/` : prise de photo, résultat et « Ajouter à mon Hangar » (connexion obligatoire) ; `reprise.js` garde le résultat dans sessionStorage si la session expire avant l'ajout
   - `app/hangar/` : Hangar de l'utilisateur (vrais avions vus et collection, score, badges) ; `actions.js` : Server Actions « Retirer de mon Hangar » et « Ajouter à ma collection »
   - `app/connexion/`, `app/inscription/` : connexion et inscription (email, mot de passe, pseudo) ; `app/auth/actions.js` : Server Actions signUp, signIn, signOut ; `app/auth/confirm/` : lien de confirmation envoyé par email
+  - `app/mot-de-passe-oublie/` : « Mot de passe oublié » (lien depuis /connexion) : envoie le lien de réinitialisation (Server Action `requestPasswordReset`) ; le lien ouvre la session via `app/auth/confirm`, puis `app/nouveau-mot-de-passe/` (Server Action `updatePassword`, puis accueil). Le cookie `RESET_COOKIE` (`lib/redirection.js`) dit à `/auth/confirm` qu'un lien `?code=…` vient d'une réinitialisation
   - `app/choisir-pseudo/` : « Choisis ton pseudo » pour un compte connecté sans profil (créé avant la migration 003) ; `/hangar`, `/photo` et « Ajouter à ma collection » y renvoient (`requireProfile` dans `lib/auth.js`)
-  - `app/calendrier/` : meetings et salons de la saison, filtrables par mois (écran 12)
+  - `app/calendrier/` : meetings et salons à venir, filtrables par mois (écran 12), lus dans la table `events` ; les événements terminés disparaissent seuls, le sous-titre (« Saison 2027 ») et les filtres (« Mai 2028 » s'il y a plusieurs saisons) suivent les dates ; lien « Site officiel », ou « Voir sur OpenAgenda » pour un événement venu d'OpenAgenda ; « Ajouter à mon agenda » sur chaque événement daté (fichier .ics) ; le jour J (ou pendant un meeting de plusieurs jours), encart « C'est aujourd'hui ! » avec un bouton vers le Scanner (date lue dans le navigateur, à l'heure de Paris)
   - `app/hangar/carte/[id]/` : carte à collectionner d'un avion vu en vrai (écrans 13 et 13b)
   - `app/classement/` : classement (connexion obligatoire) : appelle `get_leaderboard(100)` avec la session de l'utilisateur, podium des 3 premiers puis liste jusqu'au 20e, ligne de l'utilisateur surlignée (pseudo comparé sans tenir compte des majuscules) ; hors du top 20, encadré « Toi : 34e · 150 pts » (« pas encore classé » et invitation à scanner s'il n'a vu aucun avion). À égalité de score, même rang (1, 2, 2, 4) sans changer l'ordre de la fonction. Accès depuis l'accueil, le Hangar et la barre du haut (pas dans la barre du bas)
   - `app/ciel/` : « Le ciel autour de moi » (connexion obligatoire) : carte des avions en vol à environ 50 km. `CielClient.js` demande la position à l'ouverture (refusée → centrer sur Bordeaux-Mérignac), appelle `/api/ciel` toutes les 30 s quand l'écran est visible (pause sinon), affiche « Mis à jour il y a X s » et un message clair si adsb.lol ne répond pas ; `CarteCiel.js` : carte Leaflet (crédits OpenStreetMap et adsb.lol toujours visibles), avions orientés selon leur cap. Accès depuis l'accueil et la barre du haut (pas dans la barre du bas)
   - `app/api/identifier/` : route serveur de reconnaissance (Gemini, puis fiche du catalogue Supabase ou de Wikidata)
   - `app/api/ciel/` : `GET /api/ciel?lat=&lon=` (connexion obligatoire) : avions en vol autour du point (`lib/adsb.js`), chacun relié à sa fiche par son code OACI (`lib/codes-oaci.js`) ; renvoie aussi `now`, l'heure des données
+  - `app/api/evenements/[id]/agenda/` : fichier .ics d'un événement relu et daté (`lib/agenda.js`), pour « Ajouter à mon agenda » ; 404 sans dates
+  - `app/api/evenements/import/` : tâche automatique du Calendrier (chaque lundi, `vercel.json`) : ajoute les meetings repérés sur OpenAgenda dans `events` avec `verified = false` ; protégée par `CRON_SECRET`
 - `components/` : composants réutilisables
   - `components/AircraftCard.js` : carte fiche avion (photo + données techniques)
   - `components/SkyBackground.js` : fond ciel avec nuages des écrans principaux
@@ -62,7 +65,9 @@ Priorité absolue : une boucle simple qui marche de bout en bout, plutôt que be
 - `lib/catalogue.js` : recherche d'un avion dans la table `aircraft` par ses alias, ajout automatique d'un avion trouvé sur Wikidata
 - `lib/identification.js` : appel à Gemini. `identifyAircraftFree` (identification libre, utilisée par l'appli) ; `identifyAircraft` + `loadCatalogue` (mode catalogue, gardé pour `npm run test:vision`)
 - `lib/wikidata.js` : fiche d'un avion depuis son nom (recherche Wikidata, données techniques, photo Commons, résumé Wikipédia, rareté), gardée en mémoire 24 h ; `parseAircraft` et `toAircraftRow` sont partagés avec le script d'import
-- `lib/evenements.js` : liste des meetings de la saison, écrite à la main et vérifiée auprès des organisateurs (pas de source automatique)
+- `lib/evenements.js` : `getUpcomingEvents()`, événements relus et à venir (dernier jour pas encore passé, à l'heure de Paris ; sans dates : jusqu'à la fin de leur mois), toutes saisons confondues, lus dans la table `events` et mis en cache une heure
+- `lib/agenda.js` : `eventToIcs(event)`, fichier iCalendar d'un événement sur la journée (agendas Apple, Google, Outlook), écrit sans dépendance
+- `lib/openagenda.js` : recherche des meetings aériens à venir sur OpenAgenda (API publique Opendatasoft, sans clé), triés par titre
 - `lib/adsb.js` : avions en vol via adsb.lol (`/v2/point/{lat}/{lon}/27`, rayon en milles nautiques), serveur uniquement : position arrondie à environ 5 km, réponse gardée 30 s par zone dans le cache partagé (`'use cache: remote'`), erreurs gardées aussi (30 s, ou jusqu'à `Retry-After` pour un 429), unités métriques
 - `lib/codes-oaci.js` : correspondance code de type OACI → avion du catalogue (table `aircraft_icao_types`), cache d'une heure ; sans la table, la carte marche sans liens vers les fiches
 - `lib/points.js` : barème de la rareté (niveau, points, badge)
@@ -73,11 +78,12 @@ Priorité absolue : une boucle simple qui marche de bout en bout, plutôt que be
   - `002_aircraft_details.sql` : données techniques en plus, sources, alias, `enwiki_title`, `verified`
   - `003_users.sql` : `profiles`, `captures`, RLS, bucket `captures`, `username_available`, `get_leaderboard`
   - `004_create_my_profile.sql` : `create_my_profile(new_username)`, profil d'un compte qui n'en a pas (écran « Choisis ton pseudo »)
-  - `005_aircraft_icao_types.sql` : table `aircraft_icao_types` (code OACI → avion), lecture publique
-  - `006_icao_types_match.sql` : colonnes `match_kind` (`exact` / `family`) et `type_name` (vrai type, ex. « Airbus A319 »)
+  - `005_events.sql` : table `events` du Calendrier, RLS, et les 7 événements de départ (déjà relus)
+  - `006_aircraft_icao_types.sql` : table `aircraft_icao_types` (code OACI → avion), lecture publique
+  - `007_icao_types_match.sql` : colonnes `match_kind` (`exact` / `family`) et `type_name` (vrai type, ex. « Airbus A319 »)
 - `supabase/seed/` : données initiales
   - `aircraft.sql` : 330 appareils (200 avions, 130 hélicoptères) générés par `npm run import:catalogue` (à exécuter après la migration 002)
-  - `icao_types.sql` : 173 codes OACI reliés au catalogue (à exécuter après 005 et 006, relu par le PO) ; A319 → fiche A320 marqué « famille »
+  - `icao_types.sql` : 173 codes OACI reliés au catalogue (à exécuter après 006 et 007, relu par le PO) ; A319 → fiche A320 marqué « famille »
 - `scripts/test-vision/` : test de reconnaissance en batch (mode catalogue)
   - `catalogue.json` : catalogue de référence du test (fallback si Supabase vide)
 - `scripts/import-catalogue/` : import Wikidata + Wikimedia Commons + Wikipédia (réutilise `lib/wikidata.js`)
@@ -124,7 +130,7 @@ Priorité absolue : une boucle simple qui marche de bout en bout, plutôt que be
 
 RLS : lecture publique sur `visible = true` ; aucune écriture pour anon / authenticated. Seule la route serveur `/api/identifier` ajoute des avions, avec la clé service_role et `verified = false` (décision d'équipe du 16/11/2026).
 
-### Table `aircraft_icao_types` (migrations 005 et 006, à exécuter dans Supabase)
+### Table `aircraft_icao_types` (migrations 006 et 007, à exécuter dans Supabase)
 
 Correspondance entre le code de type OACI envoyé par adsb.lol (« A320 », « B738 ») et nos avions, pour la carte `/ciel`. Wikidata n'a pas de propriété pour ce code : la liste est écrite à la main (`supabase/seed/icao_types.sql`, relue par le PO).
 
@@ -168,6 +174,30 @@ RLS : lecture publique, aucune écriture pour anon / authenticated.
 - Droits par colonne : un `select('*')` sur `profiles` échoue, il faut nommer les colonnes (`id, username`).
 - Storage : bucket privé `captures` (5 Mo, JPEG / PNG / WebP), chaque utilisateur ne lit, n'envoie et ne supprime que dans son dossier `<user_id>/`. Pas de politique UPDATE : une photo n'est jamais remplacée (pas d'upsert). Photos affichées par des adresses signées valables 1 h.
 
+### Table `events` ✅ créée (`supabase/migrations/005_events.sql`)
+
+Les meetings et salons de l'écran Calendrier. Deux sources (décision d'équipe du 01/12/2026) :
+
+- **`manuel`** : saisi par l'équipe dans le Table Editor de Supabase (dates vérifiées sur le site de l'organisateur) ;
+- **`openagenda`** : repéré chaque lundi par `/api/evenements/import` dans le jeu de données public [Événements publics – OpenAgenda](https://public.opendatasoft.com/explore/dataset/evenements-publics-openagenda/) (API Explore v2.1 d'Opendatasoft, sans clé). Mots-clés : meeting aérien, spectacle aérien, show aérien, fête aérienne, airshow ; seuls les titres qui ressemblent à un meeting sont gardés (`lib/openagenda.js`).
+
+| Colonne | Type | Notes |
+|---|---|---|
+| `id` | text PK | `salon-du-bourget`, ou `openagenda-<uid>` |
+| `name`, `place` | text | nom et lieu affichés |
+| `season`, `month` | integer | saison (année) et mois, connu même sans dates (filtre de l'écran) |
+| `starts_on`, `ends_on` | date | null tant que les dates ne sont pas annoncées ; `ends_on` facultatif |
+| `confirmed` | boolean | dates venues de l'organisateur |
+| `note`, `url` | text | précision sous le lieu, site officiel (ou page OpenAgenda) |
+| `source`, `source_id` | text | `manuel` / `openagenda` et l'uid OpenAgenda ; `unique (source, source_id)` évite les doublons |
+| `verified` | boolean | `false` = repéré automatiquement, pas encore relu : **jamais affiché** |
+| `visible` | boolean | `false` = masqué sans supprimer (faux positif écarté, événement annulé) |
+| `created_at` / `updated_at` | timestamptz | automatiques |
+
+- RLS : lecture publique des lignes `verified AND visible` ; aucune écriture pour anon / authenticated. Seule la route d'import écrit (clé service_role), et seulement des lignes nouvelles : un événement déjà relu ou écarté n'est jamais modifié.
+- Relire une proposition : Table Editor → `events`, filtre `verified = false`. Vrai meeting : corriger le nom ou le lieu si besoin, puis `verified = true`. Faux positif : `visible = false` (ne pas supprimer la ligne, sinon l'import la repropose).
+- Un événement validé apparaît à l'écran au plus tard une heure après (cache de `getUpcomingEvents`).
+
 ## Conventions
 
 - Code, tables et colonnes en anglais ; textes affichés à l'utilisateur en français.
@@ -202,6 +232,7 @@ La référence est la charte « Flight Hunter » et le Figma « Appli aviation �
   - `NEXT_PUBLIC_SUPABASE_URL` et `NEXT_PUBLIC_SUPABASE_ANON_KEY` (publiques)
   - `SUPABASE_SERVICE_ROLE_KEY` (serveur uniquement : ajout automatique d'avions au catalogue, à déclarer aussi sur Vercel)
   - `VISION_API_KEY` (serveur uniquement)
+  - `CRON_SECRET` (serveur uniquement : protège `/api/evenements/import`, à déclarer aussi sur Vercel, qui l'envoie à la tâche automatique). Lancer l'import à la main : `curl -H "Authorization: Bearer <CRON_SECRET>" http://localhost:3000/api/evenements/import`
   - `ADSB_LOL_API_KEY` (serveur uniquement, facultative) : clé adsb.lol envoyée dans l'en-tête `x-api-key` ; sans clé, 500 requêtes par jour et par adresse IP (partagées avec d'autres sites sur Vercel), remises à zéro à 00:00 UTC
 - L'IA de vision n'est appelée que depuis `app/api/`, jamais depuis le navigateur.
 - Supabase Auth → Redirect URLs : uniquement des adresses exactes (`http://localhost:3000/auth/confirm`, `https://www.flighthunter.net/auth/confirm`, `https://<app>.vercel.app/auth/confirm`). Jamais de joker du type `https://*-<équipe>.vercel.app/**` : n'importe qui peut créer un projet Vercel dont l'adresse se termine ainsi et recevoir les liens de connexion.
@@ -215,6 +246,7 @@ La référence est la charte « Flight Hunter » et le Figma « Appli aviation �
 - Position de l'utilisateur (écran `/ciel`) : demandée seulement à l'ouverture de l'écran, jamais enregistrée en base ni écrite dans les journaux, envoyée uniquement à `/api/ciel`, qui l'arrondit à environ 5 km avant de l'envoyer à adsb.lol. Le navigateur ne contacte jamais adsb.lol.
 - Carte : crédits « © OpenStreetMap » et « Vols : adsb.lol (ODbL) » toujours visibles. Données de vol : uniquement adsb.lol.
 - Partage d'une carte : texte seul, sans lien (la carte est privée).
+- Calendrier : jamais de scraping de sites de meetings (Milavia, thisisflight…) ; les sources automatiques passent par une API ouverte (OpenAgenda) et chaque événement est relu avant d'être affiché.
 - Photos des fiches : uniquement Wikimedia Commons, avec auteur et licence affichés sous chaque image. Jamais de photos Planespotters, JetPhotos ou Airliners.net.
 - `loadCatalogue()` dans `lib/identification.js` (utilisé seulement par `npm run test:vision`) lit d'abord Supabase (`id, name, manufacturer, recognition_hints`) ; si indisponible, bascule sur `scripts/test-vision/catalogue.json` avec un `console.warn`.
 

@@ -1,6 +1,6 @@
 -- =============================================================================
--- Migration 005 : correspondance code de type OACI → avion du catalogue
--- À exécuter APRÈS 001 et 002, dans l'éditeur SQL de Supabase.
+-- Migration 006 : correspondance code de type OACI → avion du catalogue
+-- À exécuter APRÈS 001 et 002 (indépendante de 005_events), dans l'éditeur SQL de Supabase.
 -- Puis remplir la table avec supabase/seed/icao_types.sql (relu par le PO).
 --
 -- Pourquoi : la carte des avions en vol (/ciel) reçoit d'adsb.lol le code de
