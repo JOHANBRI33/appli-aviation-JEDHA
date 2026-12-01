@@ -22,7 +22,8 @@ import Link from 'next/link';
 import { connection } from 'next/server';
 import SkyBackground from '@/components/SkyBackground';
 import {
-  CameraIcon, WarehouseIcon, SearchIcon, CalendarIcon, ChevronRightIcon, TrophyIcon, CircleUserIcon,
+  CameraIcon, WarehouseIcon, SearchIcon, CalendarIcon, ChevronRightIcon, TrophyIcon, RadarIcon,
+  CircleUserIcon,
 } from '@/components/icons';
 import HangarTile from '@/components/HangarTile';
 import { getMyProfile, requireUser } from '@/lib/auth';
@@ -196,6 +197,8 @@ function HomeView({ pseudo = null, points = null, hangarText = 'Ta collection d�
         <ActionCard href="/recherche"  Icon={SearchIcon}    title="Rechercher par type"  text="Fiches, constructeurs, caractéristiques" />
         <ActionCard href="/calendrier" Icon={CalendarIcon}  title="Calendrier des shows" text="Meetings et shows aériens à venir" />
         <ActionCard href="/classement" Icon={TrophyIcon}    title="Classement"           text="Ta place parmi les chasseurs d’avions" />
+        {/* 5e carte : sur toute la largeur de la grille de l'ordinateur */}
+        <ActionCard href="/ciel"       Icon={RadarIcon}     title="Le ciel autour de moi" text="Les avions en vol à 50 km, en direct" className="lg:col-span-2" />
       </nav>
 
       {recent && <RecentCaptures recent={recent} />}
@@ -203,12 +206,12 @@ function HomeView({ pseudo = null, points = null, hangarText = 'Ta collection d�
   );
 }
 
-function ActionCard({ href, Icon, title, text }) {
+function ActionCard({ href, Icon, title, text, className = '' }) {
   return (
     <Link
       href={href}
-      className="flex items-center gap-3.5 rounded-lg border border-line bg-surface-raised
-                 px-[18px] py-4 active:bg-brand-blue-soft"
+      className={`flex items-center gap-3.5 rounded-lg border border-line bg-surface-raised
+                  px-[18px] py-4 active:bg-brand-blue-soft ${className}`}
     >
       <span className="flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-md bg-brand-blue-soft text-brand-blue">
         <Icon className="h-[22px] w-[22px]" />

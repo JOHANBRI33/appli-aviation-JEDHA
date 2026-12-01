@@ -7,8 +7,8 @@
  * de 1024 px : préfixe lg: de Tailwind). Sur téléphone, c'est la barre du bas
  * (components/BottomNav.js) qui s'affiche à la place.
  *
- * Logo et nom de l'appli · Accueil · Hangar · Recherche · Calendrier · Classement ·
- * bouton « Importer une photo » (pour les photos d'un appareil photo) ·
+ * Logo et nom de l'appli · Accueil · Hangar · Ciel · Recherche · Calendrier · Classement ·
+ * bouton « Importer » (pour les photos d'un appareil photo) ·
  * icône « Mon compte ».
  * Placée une seule fois dans app/layout.js, avant le contenu de la page.
  */
@@ -18,9 +18,12 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { CameraIcon, CircleUserIcon } from '@/components/icons';
 
+// Libellés courts : la barre doit tenir sur une ligne dès 1024 px.
+// « Ciel » à côté de « Hangar » : les deux écrans du repérage.
 const LINKS = [
   { href: '/',           label: 'Accueil' },
-  { href: '/hangar',     label: 'Mon Hangar' },
+  { href: '/hangar',     label: 'Hangar' },
+  { href: '/ciel',       label: 'Ciel' },
   { href: '/recherche',  label: 'Recherche' },
   { href: '/calendrier', label: 'Calendrier' },
   { href: '/classement', label: 'Classement' },
@@ -42,7 +45,7 @@ export default function TopNav() {
       <div className="mx-auto flex h-16 max-w-5xl items-center gap-8 px-6">
         <Link href="/" className="flex items-center gap-2.5" aria-label="Flight Hunter, accueil">
           <Image src="/logo-flight-hunter.png" alt="" width={55} height={30} />
-          <span className="font-display text-[22px] font-bold text-ink uppercase">Flight Hunter</span>
+          <span className="font-display text-[22px] font-bold whitespace-nowrap text-ink uppercase">Flight Hunter</span>
         </Link>
 
         <nav aria-label="Navigation principale" className="flex flex-1 items-center gap-1">
@@ -53,7 +56,7 @@ export default function TopNav() {
                 key={href}
                 href={href}
                 aria-current={active ? 'page' : undefined}
-                className={`flex min-h-11 items-center rounded-md px-3.5 text-[15px]
+                className={`flex min-h-11 items-center whitespace-nowrap rounded-md px-3.5 text-[15px]
                             ${active ? 'bg-brand-blue-soft font-semibold text-brand-blue-strong' : 'font-medium text-ink-muted hover:text-ink'}`}
               >
                 {label}
@@ -64,10 +67,11 @@ export default function TopNav() {
 
         <Link
           href="/photo"
-          className="typo-label flex h-11 items-center gap-2 rounded-md bg-brand-blue px-4 text-on-brand hover:bg-brand-blue-strong"
+          title="Importer une photo"
+          className="typo-label flex h-11 items-center gap-2 whitespace-nowrap rounded-md bg-brand-blue px-4 text-on-brand hover:bg-brand-blue-strong"
         >
           <CameraIcon className="h-5 w-5" />
-          Importer une photo
+          Importer
         </Link>
 
         <Link

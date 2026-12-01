@@ -56,7 +56,11 @@ export default function CalendrierClient({ events }) {
   // Date du jour lue dans le navigateur, après l'affichage : la page est mise
   // en cache côté serveur, sa date à elle pourrait dater de la veille.
   const [today, setToday] = useState(null);
-  useEffect(() => setToday(parisToday()), []);
+  useEffect(() => {
+    // Lue un tour plus tard (règle react-hooks/set-state-in-effect)
+    const timer = setTimeout(() => setToday(parisToday()), 0);
+    return () => clearTimeout(timer);
+  }, []);
 
   if (events.length === 0) return <NoEvents />;
 
