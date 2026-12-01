@@ -12,13 +12,15 @@
     "import:catalogue": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file-if-exists=.env.local scripts/import-catalogue/run.js"
   },
   "dependencies": {
+    "@google/genai": "^2.32.0",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.118.0",
-    "@google/genai": "^2.32.0",
     "browser-image-compression": "^2.0.2",
+    "leaflet": "1.9.4",
     "next": "16.4.5",
     "react": "19.3.0",
     "react-dom": "19.3.0",
+    "react-leaflet": "5.0.0",
     "server-only": "^0.0.1"
   },
   "devDependencies": {

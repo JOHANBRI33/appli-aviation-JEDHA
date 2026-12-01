@@ -7,7 +7,7 @@
  * de 1024 px : préfixe lg: de Tailwind). Sur téléphone, c'est la barre du bas
  * (components/BottomNav.js) qui s'affiche à la place.
  *
- * Logo et nom de l'appli · Accueil · Hangar · Recherche · Calendrier · Classement ·
+ * Logo et nom de l'appli · Accueil · Hangar · Recherche · Calendrier · Classement · Ciel ·
  * bouton « Importer une photo » (pour les photos d'un appareil photo).
  * Placée une seule fois dans app/layout.js, avant le contenu de la page.
  */
@@ -23,6 +23,7 @@ const LINKS = [
   { href: '/recherche',  label: 'Recherche' },
   { href: '/calendrier', label: 'Calendrier' },
   { href: '/classement', label: 'Classement' },
+  { href: '/ciel',       label: 'Ciel' },
 ];
 
 // Écrans sans barre (début du chemin)

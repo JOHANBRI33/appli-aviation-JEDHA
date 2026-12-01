@@ -15,7 +15,9 @@ Priorité absolue : une boucle simple qui marche de bout en bout, plutôt que be
 - Supabase : Postgres, Auth (email), Storage (photos des utilisateurs)
 - `@supabase/supabase-js` et `@supabase/ssr`
 - IA de vision : Gemini (`@google/genai`), appelée uniquement côté serveur
-- Déploiement : Vercel (mise en ligne automatique depuis `main`)
+- Carte : `leaflet` 1.9.4 + `react-leaflet` 5.0.0, tuiles OpenStreetMap, chargée uniquement dans le navigateur (`next/dynamic` avec `ssr: false`)
+- Vols en direct : API publique adsb.lol (licence ODbL), appelée uniquement côté serveur
+- Déploiement : Vercel (mise en ligne automatique depuis `main`), domaine de production https://www.flighthunter.net
 
 ## Commandes
 
@@ -40,7 +42,9 @@ Priorité absolue : une boucle simple qui marche de bout en bout, plutôt que be
   - `app/calendrier/` : meetings et salons de la saison, filtrables par mois (écran 12)
   - `app/hangar/carte/[id]/` : carte à collectionner d'un avion vu en vrai (écrans 13 et 13b)
   - `app/classement/` : classement (connexion obligatoire) : appelle `get_leaderboard(100)` avec la session de l'utilisateur, podium des 3 premiers puis liste jusqu'au 20e, ligne de l'utilisateur surlignée (pseudo comparé sans tenir compte des majuscules) ; hors du top 20, encadré « Toi : 34e · 150 pts » (« pas encore classé » et invitation à scanner s'il n'a vu aucun avion). À égalité de score, même rang (1, 2, 2, 4) sans changer l'ordre de la fonction. Accès depuis l'accueil, le Hangar et la barre du haut (pas dans la barre du bas)
+  - `app/ciel/` : « Le ciel autour de moi » (connexion obligatoire) : carte des avions en vol à environ 50 km. `CielClient.js` demande la position à l'ouverture (refusée → centrer sur Bordeaux-Mérignac), appelle `/api/ciel` toutes les 30 s quand l'écran est visible (pause sinon), affiche « Mis à jour il y a X s » et un message clair si adsb.lol ne répond pas ; `CarteCiel.js` : carte Leaflet (crédits OpenStreetMap et adsb.lol toujours visibles), avions orientés selon leur cap. Accès depuis l'accueil et la barre du haut (pas dans la barre du bas)
   - `app/api/identifier/` : route serveur de reconnaissance (Gemini, puis fiche du catalogue Supabase ou de Wikidata)
+  - `app/api/ciel/` : `GET /api/ciel?lat=&lon=` (connexion obligatoire) : avions en vol autour du point (`lib/adsb.js`), chacun relié à sa fiche par son code OACI (`lib/codes-oaci.js`) ; renvoie aussi `now`, l'heure des données
 - `components/` : composants réutilisables
   - `components/AircraftCard.js` : carte fiche avion (photo + données techniques)
   - `components/SkyBackground.js` : fond ciel avec nuages des écrans principaux
@@ -48,7 +52,7 @@ Priorité absolue : une boucle simple qui marche de bout en bout, plutôt que be
   - `components/TopNav.js` : barre de navigation du haut, sur ordinateur (lg: 1024 px et plus) ; la barre du bas (BottomNav) est masquée
   - `components/CollectibleCard.js` : carte à collectionner (recto, verso, retournement), cadre en métal selon la rareté
 - `public/` : logo (`logo-flight-hunter.png`), icônes de l'appli (`icons/`), nuages du fond ciel (`sky-clouds.svg`)
-- `proxy.js` (remplace `middleware.js` dans Next 16) : rafraîchit la session Supabase et renvoie vers `/connexion` les pages protégées (`/`, `/hangar`, `/classement`)
+- `proxy.js` (remplace `middleware.js` dans Next 16) : rafraîchit la session Supabase et renvoie vers `/connexion` les pages protégées (`/`, `/hangar`, `/classement`, `/ciel`)
 - `lib/supabase/` : clients Supabase (navigateur, serveur, `proxy.js` pour la session, et `admin.js` avec la clé service_role, serveur uniquement)
 - `lib/auth.js` : `getCurrentUser`, `requireUser`, `getMyProfile` (pseudo lu dans `profiles`), serveur uniquement
 - `lib/redirection.js` : paramètre `?suivant=` de la connexion, limité aux chemins internes
@@ -59,6 +63,8 @@ Priorité absolue : une boucle simple qui marche de bout en bout, plutôt que be
 - `lib/identification.js` : appel à Gemini. `identifyAircraftFree` (identification libre, utilisée par l'appli) ; `identifyAircraft` + `loadCatalogue` (mode catalogue, gardé pour `npm run test:vision`)
 - `lib/wikidata.js` : fiche d'un avion depuis son nom (recherche Wikidata, données techniques, photo Commons, résumé Wikipédia, rareté), gardée en mémoire 24 h ; `parseAircraft` et `toAircraftRow` sont partagés avec le script d'import
 - `lib/evenements.js` : liste des meetings de la saison, écrite à la main et vérifiée auprès des organisateurs (pas de source automatique)
+- `lib/adsb.js` : avions en vol via adsb.lol (`/v2/point/{lat}/{lon}/27`, rayon en milles nautiques), serveur uniquement : position arrondie à environ 5 km, réponse gardée 30 s par zone dans le cache partagé (`'use cache: remote'`), erreurs gardées aussi (30 s, ou jusqu'à `Retry-After` pour un 429), unités métriques
+- `lib/codes-oaci.js` : correspondance code de type OACI → avion du catalogue (table `aircraft_icao_types`), cache d'une heure ; sans la table, la carte marche sans liens vers les fiches
 - `lib/points.js` : barème de la rareté (niveau, points, badge)
 - `components/RarityTag.js` et `components/RarityBadge.js` : étiquette et badge ailé de rareté
 - `public/badges/` : les 5 badges ailés en SVG (bronze, argent, or, platine, legendaire)
@@ -67,8 +73,11 @@ Priorité absolue : une boucle simple qui marche de bout en bout, plutôt que be
   - `002_aircraft_details.sql` : données techniques en plus, sources, alias, `enwiki_title`, `verified`
   - `003_users.sql` : `profiles`, `captures`, RLS, bucket `captures`, `username_available`, `get_leaderboard`
   - `004_create_my_profile.sql` : `create_my_profile(new_username)`, profil d'un compte qui n'en a pas (écran « Choisis ton pseudo »)
+  - `005_aircraft_icao_types.sql` : table `aircraft_icao_types` (code OACI → avion), lecture publique
+  - `006_icao_types_match.sql` : colonnes `match_kind` (`exact` / `family`) et `type_name` (vrai type, ex. « Airbus A319 »)
 - `supabase/seed/` : données initiales
   - `aircraft.sql` : 330 appareils (200 avions, 130 hélicoptères) générés par `npm run import:catalogue` (à exécuter après la migration 002)
+  - `icao_types.sql` : 173 codes OACI reliés au catalogue (à exécuter après 005 et 006, relu par le PO) ; A319 → fiche A320 marqué « famille »
 - `scripts/test-vision/` : test de reconnaissance en batch (mode catalogue)
   - `catalogue.json` : catalogue de référence du test (fallback si Supabase vide)
 - `scripts/import-catalogue/` : import Wikidata + Wikimedia Commons + Wikipédia (réutilise `lib/wikidata.js`)
@@ -114,6 +123,19 @@ Priorité absolue : une boucle simple qui marche de bout en bout, plutôt que be
 | `created_at` / `updated_at` | timestamptz | automatiques |
 
 RLS : lecture publique sur `visible = true` ; aucune écriture pour anon / authenticated. Seule la route serveur `/api/identifier` ajoute des avions, avec la clé service_role et `verified = false` (décision d'équipe du 16/11/2026).
+
+### Table `aircraft_icao_types` (migrations 005 et 006, à exécuter dans Supabase)
+
+Correspondance entre le code de type OACI envoyé par adsb.lol (« A320 », « B738 ») et nos avions, pour la carte `/ciel`. Wikidata n'a pas de propriété pour ce code : la liste est écrite à la main (`supabase/seed/icao_types.sql`, relue par le PO).
+
+| Colonne | Type | Notes |
+|---|---|---|
+| `icao_type` | text PK | 2 à 4 lettres ou chiffres (Doc 8643 de l'OACI) |
+| `aircraft_id` | text | avion du catalogue (clé étrangère, sans cascade) ; plusieurs codes par avion possibles |
+| `match_kind` | text | `exact` (par défaut) ou `family` : fiche d'un avion de la même famille (A319 → A320), la carte affiche alors « Voir la fiche … (même famille) » |
+| `type_name` | text | facultatif, vrai type affiché pour `family` (« Airbus A319 ») |
+
+RLS : lecture publique, aucune écriture pour anon / authenticated.
 
 ### Tables `profiles` et `captures` ✅ créées (`supabase/migrations/003_users.sql`)
 
@@ -180,8 +202,9 @@ La référence est la charte « Flight Hunter » et le Figma « Appli aviation �
   - `NEXT_PUBLIC_SUPABASE_URL` et `NEXT_PUBLIC_SUPABASE_ANON_KEY` (publiques)
   - `SUPABASE_SERVICE_ROLE_KEY` (serveur uniquement : ajout automatique d'avions au catalogue, à déclarer aussi sur Vercel)
   - `VISION_API_KEY` (serveur uniquement)
+  - `ADSB_LOL_API_KEY` (serveur uniquement, facultative) : clé adsb.lol envoyée dans l'en-tête `x-api-key` ; sans clé, 500 requêtes par jour et par adresse IP (partagées avec d'autres sites sur Vercel), remises à zéro à 00:00 UTC
 - L'IA de vision n'est appelée que depuis `app/api/`, jamais depuis le navigateur.
-- Supabase Auth → Redirect URLs : uniquement des adresses exactes (`http://localhost:3000/auth/confirm`, `https://<app>.vercel.app/auth/confirm`). Jamais de joker du type `https://*-<équipe>.vercel.app/**` : n'importe qui peut créer un projet Vercel dont l'adresse se termine ainsi et recevoir les liens de connexion.
+- Supabase Auth → Redirect URLs : uniquement des adresses exactes (`http://localhost:3000/auth/confirm`, `https://www.flighthunter.net/auth/confirm`, `https://<app>.vercel.app/auth/confirm`). Jamais de joker du type `https://*-<équipe>.vercel.app/**` : n'importe qui peut créer un projet Vercel dont l'adresse se termine ainsi et recevoir les liens de connexion.
 - Chaque photo est réduite (environ 1024 px de côté) avant envoi.
 - Reconnaissance (décision d'équipe du 13/11/2026) : identification libre, sans catalogue ni Supabase. Gemini reçoit la photo seule et renvoie en JSON `{ indices, aircraft_name, category, confidence, suggestions }`, le nom étant celui de la page Wikipédia anglaise (« Boeing 747 »). La route cherche ensuite la fiche dans la table `aircraft` (colonne `aliases`, `lib/catalogue.js`), pour l'avion choisi et ses suggestions ; sinon sur Wikidata (`lib/wikidata.js`), et l'avion est alors ajouté au catalogue avec `verified = false` si la confiance est d'au moins 0,7. Si la confiance est faible, proposer les 3 suggestions au lieu d'une réponse.
 - L'avion reconnu est désigné par son identifiant du catalogue (`b747`), sinon par son numéro Wikidata (`Q179`, si l'ajout au catalogue n'a pas eu lieu), sinon par le nom donné par Gemini. La fiche renvoyée a les mêmes champs que la table `aircraft`, et sa rareté suit la même règle (`units_built`). Nombre d'exemplaires inconnu → rareté 3 (Or), décision d'équipe du 16/11/2026.
@@ -189,6 +212,8 @@ La référence est la charte « Flight Hunter » et le Figma « Appli aviation �
 - Row Level Security activée sur toutes les tables Supabase : un utilisateur ne lit et n'écrit que ses propres captures. La table `aircraft` est en lecture publique (anon + authenticated).
 - La clé service_role n'est pas utilisée pour les données des utilisateurs : profils, captures et photos passent toujours par la session de l'utilisateur et la RLS. Chaque Server Action et route vérifie elle-même la session (`lib/auth.js`), sans compter sur `proxy.js`.
 - Connexion obligatoire pour analyser une photo : `/api/identifier` renvoie 401 sans session (quota Gemini).
+- Position de l'utilisateur (écran `/ciel`) : demandée seulement à l'ouverture de l'écran, jamais enregistrée en base ni écrite dans les journaux, envoyée uniquement à `/api/ciel`, qui l'arrondit à environ 5 km avant de l'envoyer à adsb.lol. Le navigateur ne contacte jamais adsb.lol.
+- Carte : crédits « © OpenStreetMap » et « Vols : adsb.lol (ODbL) » toujours visibles. Données de vol : uniquement adsb.lol.
 - Partage d'une carte : texte seul, sans lien (la carte est privée).
 - Photos des fiches : uniquement Wikimedia Commons, avec auteur et licence affichés sous chaque image. Jamais de photos Planespotters, JetPhotos ou Airliners.net.
 - `loadCatalogue()` dans `lib/identification.js` (utilisé seulement par `npm run test:vision`) lit d'abord Supabase (`id, name, manufacturer, recognition_hints`) ; si indisponible, bascule sur `scripts/test-vision/catalogue.json` avec un `console.warn`.
