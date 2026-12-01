@@ -27,7 +27,7 @@ import SkyBackground from '@/components/SkyBackground';
 import BackButton from '@/components/BackButton';
 import RarityBadge from '@/components/RarityBadge';
 import { pointsForRarity, RARITY_LEVELS } from '@/lib/points';
-import { CameraIcon, LogOutIcon, WarehouseIcon } from '@/components/icons';
+import { CameraIcon, LogOutIcon, TrophyIcon, WarehouseIcon } from '@/components/icons';
 import { requireProfile } from '@/lib/auth';
 import { getMyCaptures, signPhotoUrls } from '@/lib/captures';
 import { signOut } from '@/app/auth/actions';
@@ -138,6 +138,14 @@ async function HangarContent() {
       {pseudo && <p className="-mt-3 text-sm text-ink-muted">Hangar de {pseudo}</p>}
 
       <Score points={points} seenCount={seen.length} levelsEarned={levelsEarned} levelsTotal={Object.keys(RARITY_LEVELS).length} />
+      {/* Accès au classement, juste sous le score */}
+      <Link
+        href="/classement"
+        className="-mt-2 flex min-h-11 items-center gap-1.5 self-end text-sm font-semibold text-brand-blue"
+      >
+        <TrophyIcon className="h-4.5 w-4.5" />
+        Voir le classement
+      </Link>
       <CatalogueProgress owned={modelsOwned} total={catalogue.length} />
       <BadgesByRarity counts={countsByRarity} />
       <HangarTabs

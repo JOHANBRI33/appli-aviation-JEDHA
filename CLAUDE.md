@@ -39,7 +39,7 @@ Priorité absolue : une boucle simple qui marche de bout en bout, plutôt que be
   - `app/choisir-pseudo/` : « Choisis ton pseudo » pour un compte connecté sans profil (créé avant la migration 003) ; `/hangar`, `/photo` et « Ajouter à ma collection » y renvoient (`requireProfile` dans `lib/auth.js`)
   - `app/calendrier/` : meetings et salons de la saison, filtrables par mois (écran 12)
   - `app/hangar/carte/[id]/` : carte à collectionner d'un avion vu en vrai (écrans 13 et 13b)
-  - `app/classement/` : classement *(à créer)*
+  - `app/classement/` : classement (connexion obligatoire) : appelle `get_leaderboard(100)` avec la session de l'utilisateur, podium des 3 premiers puis liste jusqu'au 20e, ligne de l'utilisateur surlignée (pseudo comparé sans tenir compte des majuscules) ; hors du top 20, encadré « Toi : 34e · 150 pts » (« pas encore classé » et invitation à scanner s'il n'a vu aucun avion). À égalité de score, même rang (1, 2, 2, 4) sans changer l'ordre de la fonction. Accès depuis l'accueil, le Hangar et la barre du haut (pas dans la barre du bas)
   - `app/api/identifier/` : route serveur de reconnaissance (Gemini, puis fiche du catalogue Supabase ou de Wikidata)
 - `components/` : composants réutilisables
   - `components/AircraftCard.js` : carte fiche avion (photo + données techniques)
@@ -47,7 +47,7 @@ Priorité absolue : une boucle simple qui marche de bout en bout, plutôt que be
   - `components/TopNav.js` : barre de navigation du haut, sur ordinateur (lg: 1024 px et plus) ; la barre du bas (BottomNav) est masquée
   - `components/CollectibleCard.js` : carte à collectionner (recto, verso, retournement), cadre en métal selon la rareté
 - `public/` : logo (`logo-flight-hunter.png`), icônes de l'appli (`icons/`), nuages du fond ciel (`sky-clouds.svg`)
-- `proxy.js` (remplace `middleware.js` dans Next 16) : rafraîchit la session Supabase et renvoie vers `/connexion` les pages protégées (`/hangar`)
+- `proxy.js` (remplace `middleware.js` dans Next 16) : rafraîchit la session Supabase et renvoie vers `/connexion` les pages protégées (`/`, `/hangar`, `/classement`)
 - `lib/supabase/` : clients Supabase (navigateur, serveur, `proxy.js` pour la session, et `admin.js` avec la clé service_role, serveur uniquement)
 - `lib/auth.js` : `getCurrentUser`, `requireUser`, `getMyProfile` (pseudo lu dans `profiles`), serveur uniquement
 - `lib/redirection.js` : paramètre `?suivant=` de la connexion, limité aux chemins internes
