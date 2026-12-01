@@ -45,6 +45,7 @@ Priorité absolue : une boucle simple qui marche de bout en bout, plutôt que be
   - `components/AircraftCard.js` : carte fiche avion (photo + données techniques)
   - `components/SkyBackground.js` : fond ciel avec nuages des écrans principaux
   - `components/CollectibleCard.js` : carte à collectionner (recto, verso, retournement), cadre en métal selon la rareté
+  - `components/BackButton.js` : bouton retour en haut des écrans, revient à l'écran précédent de l'appli (sinon à `fallbackHref`, l'accueil par défaut) ; `NavigationTracker`, placé dans `app/layout.js`, retient les écrans visités
 - `public/` : logo (`logo-flight-hunter.png`), icônes de l'appli (`icons/`), nuages du fond ciel (`sky-clouds.svg`)
 - `proxy.js` (remplace `middleware.js` dans Next 16) : rafraîchit la session Supabase et renvoie vers `/connexion` les pages protégées (`/hangar`)
 - `lib/supabase/` : clients Supabase (navigateur, serveur, `proxy.js` pour la session, et `admin.js` avec la clé service_role, serveur uniquement)
