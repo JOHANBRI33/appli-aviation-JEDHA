@@ -12,7 +12,9 @@
  * les journaux.
  *
  * Réponse 200 : { now, center, radiusKm, aircraft: [...] } ; chaque avion a
- *   un champ catalogue = { id, name, rarity } (table aircraft_icao_types) ou null.
+ *   un champ catalogue = { id, name, rarity, match, typeName } (table
+ *   aircraft_icao_types) ou null ; match = 'family' si la fiche est celle
+ *   d'un avion de la même famille (A319 → Airbus A320).
  *   now = heure des données d'adsb.lol (ms), pour « Mis à jour il y a X s ».
  * Erreurs : { error } avec 400, 401, 429 (+ retryAfter en secondes), 502, 504.
  */
