@@ -16,6 +16,7 @@
 import { Suspense } from 'react';
 import Link from 'next/link';
 import SkyBackground from '@/components/SkyBackground';
+import BackButton from '@/components/BackButton';
 import { CameraIcon } from '@/components/icons';
 import { redirect } from 'next/navigation';
 import { chooseUsernameUrl, getCurrentUser, getMyProfile } from '@/lib/auth';
@@ -54,6 +55,7 @@ function LoginRequired() {
   return (
     <main className="relative mx-auto flex w-full max-w-md flex-1 flex-col px-6 pt-3 pb-8">
       <SkyBackground />
+      <BackButton />
 
       <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center">
         <span className="flex h-14 w-14 items-center justify-center rounded-full bg-brand-blue-soft text-brand-blue">
