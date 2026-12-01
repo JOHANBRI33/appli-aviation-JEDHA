@@ -5,6 +5,8 @@
  *
  * Filtres par mois et liste des événements de l'écran Calendrier (écran 12).
  * Seul morceau interactif de l'écran : il garde en mémoire le mois choisi.
+ * Chaque événement daté propose « Ajouter à mon agenda » (fichier .ics de
+ * /api/evenements/[id]/agenda) ; le jour J, un encart invite à scanner.
  * Les filtres proposés sont les mois qui ont au moins un événement ; quand la
  * liste couvre plusieurs saisons, ils portent aussi l'année (« Mai 2028 »).
  *
@@ -12,8 +14,9 @@
  *   events  {object[]}  événements de la table events (lib/evenements.js), déjà triés par date
  */
 
-import { useState } from 'react';
-import { MapPinIcon, ExternalLinkIcon } from '@/components/icons';
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { MapPinIcon, ExternalLinkIcon, CalendarPlusIcon, CameraIcon } from '@/components/icons';
 
 const MONTHS = ['Janv.', 'Févr.', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Sept.', 'Oct.', 'Nov.', 'Déc.'];
 const MONTHS_SHORT = ['janv', 'févr', 'mars', 'avr', 'mai', 'juin', 'juil', 'août', 'sept', 'oct', 'nov', 'déc'];
@@ -37,8 +40,23 @@ function datesLabel(event) {
 /** Clé d'un mois précis : « 2027-5 » (mai 2027 et mai 2028 sont deux filtres). */
 const monthKey = event => `${event.season}-${event.month}`;
 
+/** Date du jour à Paris (AAAA-MM-JJ). */
+const parisToday = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
+
+/** 'today' si l'événement commence aujourd'hui, 'ongoing' s'il a commencé avant, sinon null. */
+function liveStatus(event, today) {
+  if (!today || !event.start) return null;
+  if (event.start === today) return 'today';
+  if (event.start < today && today <= (event.end ?? event.start)) return 'ongoing';
+  return null;
+}
+
 export default function CalendrierClient({ events }) {
   const [month, setMonth] = useState(null); // clé du mois choisi, null = tous
+  // Date du jour lue dans le navigateur, après l'affichage : la page est mise
+  // en cache côté serveur, sa date à elle pourrait dater de la veille.
+  const [today, setToday] = useState(null);
+  useEffect(() => setToday(parisToday()), []);
 
   if (events.length === 0) return <NoEvents />;
 
@@ -89,7 +107,7 @@ export default function CalendrierClient({ events }) {
       <ul className="flex flex-col gap-3">
         {shown.map(event => (
           <li key={event.id}>
-            <EventRow event={event} />
+            <EventRow event={event} live={liveStatus(event, today)} />
           </li>
         ))}
       </ul>
@@ -98,47 +116,85 @@ export default function CalendrierClient({ events }) {
 }
 
 /** Ligne d'un événement (composant « Ligne événement » du Figma). */
-function EventRow({ event }) {
+function EventRow({ event, live }) {
   return (
-    <article className="flex gap-3.5 rounded-lg border border-line bg-surface-raised p-3">
-      {/* Pastille de date : jour et mois, ou mois seul si la date n'est pas connue */}
-      <div aria-hidden="true" className="flex h-16 w-16 shrink-0 flex-col items-center justify-center rounded-sm bg-brand-navy text-on-brand">
-        {event.start ? (
-          <>
-            <span className="font-display text-[30px] leading-7.5 font-bold">{dayOf(event.start)}</span>
-            <span className="font-mono text-[11px] font-medium uppercase">{MONTHS_SHORT[monthOf(event.start) - 1]}</span>
-          </>
-        ) : (
-          <>
-            <span className="font-display text-xl leading-6 font-bold uppercase">{MONTHS_SHORT[event.month - 1]}</span>
-            <span className="font-mono text-[9px] font-medium uppercase">à venir</span>
-          </>
-        )}
-      </div>
+    <article className={`flex flex-col gap-3 rounded-lg border bg-surface-raised p-3
+                         ${live ? 'border-brand-blue' : 'border-line'}`}>
+      {live && <LiveBanner live={live} />}
+      <div className="flex gap-3.5">
+        {/* Pastille de date : jour et mois, ou mois seul si la date n'est pas connue */}
+        <div aria-hidden="true" className="flex h-16 w-16 shrink-0 flex-col items-center justify-center rounded-sm bg-brand-navy text-on-brand">
+          {event.start ? (
+            <>
+              <span className="font-display text-[30px] leading-7.5 font-bold">{dayOf(event.start)}</span>
+              <span className="font-mono text-[11px] font-medium uppercase">{MONTHS_SHORT[monthOf(event.start) - 1]}</span>
+            </>
+          ) : (
+            <>
+              <span className="font-display text-xl leading-6 font-bold uppercase">{MONTHS_SHORT[event.month - 1]}</span>
+              <span className="font-mono text-[9px] font-medium uppercase">à venir</span>
+            </>
+          )}
+        </div>
 
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <h2 className="typo-item-title text-ink">{event.name}</h2>
-        <p className="typo-body-sm text-ink">{datesLabel(event)}</p>
-        <p className="typo-body-sm flex items-center gap-1 text-ink-muted">
-          <MapPinIcon className="h-3.5 w-3.5" />
-          <span className="truncate">{event.place}</span>
-        </p>
-        {event.note && <p className="typo-credit text-ink-muted">{event.note}</p>}
-        {event.url && (
-          <a
-            href={event.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex min-h-8 items-center gap-1 self-start text-[13px] font-semibold text-brand-blue"
-          >
-            {/* Un événement repéré sur OpenAgenda renvoie vers sa page OpenAgenda */}
-            {event.source === 'openagenda' ? 'Voir sur OpenAgenda' : 'Site officiel'}
-            <ExternalLinkIcon className="h-3.5 w-3.5" />
-            <span className="sr-only">{event.source === 'openagenda' ? ' : ' : ' de '}{event.name} (nouvel onglet)</span>
-          </a>
-        )}
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <h2 className="typo-item-title text-ink">{event.name}</h2>
+          <p className="typo-body-sm text-ink">{datesLabel(event)}</p>
+          <p className="typo-body-sm flex items-center gap-1 text-ink-muted">
+            <MapPinIcon className="h-3.5 w-3.5" />
+            <span className="truncate">{event.place}</span>
+          </p>
+          {event.note && <p className="typo-credit text-ink-muted">{event.note}</p>}
+          <div className="flex flex-wrap gap-x-4">
+            {event.url && (
+              <a
+                href={event.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex min-h-11 items-center gap-1 text-[13px] font-semibold text-brand-blue"
+              >
+                {/* Un événement repéré sur OpenAgenda renvoie vers sa page OpenAgenda */}
+                {event.source === 'openagenda' ? 'Voir sur OpenAgenda' : 'Site officiel'}
+                <ExternalLinkIcon className="h-3.5 w-3.5" />
+                <span className="sr-only">{event.source === 'openagenda' ? ' : ' : ' de '}{event.name} (nouvel onglet)</span>
+              </a>
+            )}
+            {/* Fichier .ics : le téléphone propose de l'ajouter à son agenda.
+                Pas pour un événement sans dates, ni le jour même. */}
+            {event.start && !live && (
+              <a
+                href={`/api/evenements/${event.id}/agenda`}
+                download={`${event.id}.ics`}
+                className="flex min-h-11 items-center gap-1 text-[13px] font-semibold text-brand-blue"
+              >
+                <CalendarPlusIcon className="h-3.5 w-3.5" />
+                Ajouter à mon agenda
+                <span className="sr-only"> : {event.name}</span>
+              </a>
+            )}
+          </div>
+        </div>
       </div>
     </article>
+  );
+}
+
+/** Encart du jour J : le meeting a lieu aujourd'hui, on invite à scanner. */
+function LiveBanner({ live }) {
+  return (
+    <div className="flex items-center gap-3 rounded-sm bg-brand-blue-soft p-3">
+      <div className="flex min-w-0 flex-1 flex-col">
+        <p className="typo-item-title text-ink">{live === 'today' ? 'C’est aujourd’hui !' : 'C’est en ce moment !'}</p>
+        <p className="typo-body-sm text-ink-muted">Tu y es ? Prends les avions en photo.</p>
+      </div>
+      <Link
+        href="/photo"
+        className="typo-label flex h-11 shrink-0 items-center gap-2 rounded-md bg-brand-blue px-4 text-on-brand active:bg-brand-blue-strong"
+      >
+        <CameraIcon className="h-5 w-5" />
+        Scanner
+      </Link>
+    </div>
   );
 }
 
