@@ -23,6 +23,8 @@
   /* Fond ciel */
   --color-sky-top: #8fc2ff;           /* haut du ciel, derrière la barre d'état */
   --color-sky-mid: #c7e1ff;           /* là où commencent les titres */
+  --color-cloud: #ffffff;             /* nuages du fond ciel (SkyBackground) */
+  --color-cloud-shadow: #b7d2f5;      /* ombre bleutée sous chaque nuage */
 
   /* Fonds et texte */
   --color-surface: #f4f7fc;           /* fond des écrans */
@@ -77,6 +79,28 @@
   @keyframes halo {
     0%   { box-shadow: 0 0 0 0 rgb(30 91 255 / 0.45); }
     100% { box-shadow: 0 0 0 12px rgb(30 91 255 / 0); }
+  }
+
+  /* Fond ciel animé (SkyBackground et SkyFlyers). Tout est très lent ou très
+     discret : c'est un décor. Les nuages ne bougent qu'avec motion-safe:, et
+     SkyFlyers ne fait rien passer si l'utilisateur a demandé moins d'animations. */
+  /* Nuage qui dérive doucement de --drift px à gauche puis à droite (durée par nuage). */
+  --animate-cloud-drift: cloud-drift 40s ease-in-out infinite alternate;
+  @keyframes cloud-drift {
+    from { transform: translateX(calc(var(--drift) * -1)); }
+    to   { transform: translateX(var(--drift)); }
+  }
+  /* Léger tangage des petits avions lents et des oiseaux. */
+  --animate-sky-bob: sky-bob 3.2s ease-in-out infinite;
+  @keyframes sky-bob {
+    0%, 100% { transform: translateY(0); }
+    50%      { transform: translateY(-4px); }
+  }
+  /* Battement d'ailes d'un oiseau (durée par oiseau). */
+  --animate-wing-flap: wing-flap 0.6s ease-in-out infinite alternate;
+  @keyframes wing-flap {
+    from { transform: scaleY(1); }
+    to   { transform: scaleY(0.35); }
   }
 
   /*
@@ -176,11 +200,11 @@
 }
 
 /* ------------------------------------------------------------- Fond ciel */
-/* Utilisé par components/SkyBackground.js, placé derrière le contenu de la page. */
-@utility bg-sky-clouds {
+/* Dégradé du ciel, utilisé par components/SkyBackground.js (les nuages et les
+   avions sont dessinés par-dessus, dans le composant). */
+@utility bg-sky {
   background-color: var(--color-surface);
   background-image:
-    url("/sky-clouds.svg"),
     linear-gradient(
       to bottom,
       var(--color-sky-top) 0%,
@@ -189,8 +213,20 @@
       var(--color-surface) 72%
     );
   background-repeat: no-repeat;
-  background-size: 100% auto, 100% 100%;
-  background-position: top center, top center;
+  background-size: 100% 100%;
+}
+
+/* Traversée de l'écran par un avion du fond ciel (durée choisie par SkyFlyers) :
+   il part juste avant le bord gauche et sort juste après le bord droit. */
+@keyframes sky-cross {
+  from { transform: translateX(-100%); }
+  to   { transform: translateX(100vw); }
+}
+
+/* Les ailes battent autour de leur milieu. */
+.animate-wing-flap {
+  transform-box: fill-box;
+  transform-origin: center;
 }
 
 /* ------------------------------------------------------------------ Base */
