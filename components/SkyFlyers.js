@@ -25,8 +25,8 @@
 
 import { useEffect, useState } from 'react';
 
-const FIRST_DELAY_MS = 2500; // avant le premier passage sur un écran
-const PAUSE_MS = 9000;       // ciel vide entre deux passages
+const FIRST_DELAY_MS = 1000; // avant le premier passage sur un écran
+const PAUSE_MS = 2500;       // ciel vide entre deux passages
 
 // Prochain appareil à faire passer (gardé d'un écran à l'autre).
 let nextIndex = 0;
@@ -37,11 +37,11 @@ let nextIndex = 0;
  * bob : léger tangage de haut en bas (petits avions lents).
  */
 const FLYERS = [
-  { name: 'helice',    Drawing: PropPlane,    width: 58,  top: 22, duration: 18, opacity: 0.32, bob: true },
-  { name: 'ligne',     Drawing: Airliner,     width: 210, top: 9,  duration: 30, opacity: 0.26 },
+  { name: 'helice',    Drawing: PropPlane,    width: 58,  top: 22, duration: 13, opacity: 0.32, bob: true },
+  { name: 'ligne',     Drawing: Airliner,     width: 210, top: 9,  duration: 20, opacity: 0.26 },
   { name: 'militaire', Drawing: FighterJet,   width: 66,  top: 15, duration: 5,  opacity: 0.34 },
-  { name: 'wright',    Drawing: WrightFlyer,  width: 84,  top: 27, duration: 26, opacity: 0.32, bob: true },
-  { name: 'oiseaux',   Drawing: Birds,        width: 62,  top: 19, duration: 21, opacity: 0.38, bob: true },
+  { name: 'wright',    Drawing: WrightFlyer,  width: 84,  top: 27, duration: 18, opacity: 0.32, bob: true },
+  { name: 'oiseaux',   Drawing: Birds,        width: 62,  top: 19, duration: 15, opacity: 0.38, bob: true },
 ];
 
 export default function SkyFlyers() {

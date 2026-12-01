@@ -90,6 +90,13 @@
     from { transform: translateX(calc(var(--drift) * -1)); }
     to   { transform: translateX(var(--drift)); }
   }
+  /* Petit nuage lointain qui traverse l'écran de droite à gauche, sans fin
+     (durée et départ choisis par nuage dans SkyBackground). */
+  --animate-cloud-cross: cloud-cross 70s linear infinite;
+  @keyframes cloud-cross {
+    from { transform: translateX(100vw); }
+    to   { transform: translateX(-100%); }
+  }
   /* Léger tangage des petits avions lents et des oiseaux. */
   --animate-sky-bob: sky-bob 3.2s ease-in-out infinite;
   @keyframes sky-bob {
