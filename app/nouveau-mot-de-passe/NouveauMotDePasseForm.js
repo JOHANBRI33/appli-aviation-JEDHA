@@ -12,7 +12,8 @@
 
 import { useActionState } from 'react'
 import { updatePassword } from '@/app/auth/actions'
-import { TextField, FormError, SubmitButton } from '@/components/AuthForm'
+import { FormError, SubmitButton } from '@/components/AuthForm'
+import PasswordField from '@/components/PasswordField'
 
 export default function NouveauMotDePasseForm({ email }) {
   const [state, formAction, pending] = useActionState(updatePassword, null)
@@ -25,19 +26,17 @@ export default function NouveauMotDePasseForm({ email }) {
         </p>
       )}
 
-      <TextField
+      <PasswordField
         label="Nouveau mot de passe"
         name="password"
-        type="password"
         autoComplete="new-password"
         required
         minLength={8}
         hint="8 caractères minimum."
       />
-      <TextField
+      <PasswordField
         label="Confirme le mot de passe"
         name="confirmation"
-        type="password"
         autoComplete="new-password"
         required
         minLength={8}

@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "net.flighthunter.app",
+        "sha256_cert_fingerprints": ["77:C3:7D:98:34:F1:43:73:A5:B5:E0:A2:B5:E5:D3:0A:81:07:F0:49:81:C8:6A:87:89:FF:58:2E:3F:1B:B4:6D"]
+      }
+    }]

@@ -1,7 +1,8 @@
 // app/page.js — accueil de Flight Hunter (Server Component)
 //
 // Maquette : écran « 02 · Accueil » du Figma « Écrans MVP ».
-//   1. en-tête : « Bonjour <pseudo> » et la pastille de points
+//   1. en-tête : « Bonjour <pseudo> », la pastille de points et le bouton
+//      rond « Mon compte » (déconnexion, mot de passe)
 //   2. les 4 entrées de l'appli sous forme de cartes. Scanner est la seule
 //      en bleu, c'est l'action principale. Sous « Mon Hangar », les vrais
 //      compteurs (« 12 avions · 3 badges »)
@@ -22,6 +23,7 @@ import { connection } from 'next/server';
 import SkyBackground from '@/components/SkyBackground';
 import {
   CameraIcon, WarehouseIcon, SearchIcon, CalendarIcon, ChevronRightIcon, TrophyIcon, RadarIcon,
+  CircleUserIcon,
 } from '@/components/icons';
 import HangarTile from '@/components/HangarTile';
 import { getMyProfile, requireUser } from '@/lib/auth';
@@ -150,16 +152,28 @@ function HomeView({ pseudo = null, points = null, hangarText = 'Ta collection d�
           <p className="text-sm text-ink-muted">Prêt pour le prochain meeting ?</p>
         </div>
 
-        {points !== null && (
+        <div className="flex shrink-0 items-center gap-1">
+          {points !== null && (
+            <Link
+              href="/hangar"
+              className="flex shrink-0 items-baseline gap-1 rounded-full bg-reward-soft px-3 py-1.5 text-reward-text"
+            >
+              <span className="font-mono text-sm font-bold">{numberFr.format(points)}</span>
+              <span className="font-mono text-xs font-medium">pts</span>
+              <span className="sr-only">au total, voir mon Hangar</span>
+            </Link>
+          )}
+          {/* Mon compte (sur ordinateur, il est dans la barre du haut) */}
           <Link
-            href="/hangar"
-            className="flex shrink-0 items-baseline gap-1 rounded-full bg-reward-soft px-3 py-1.5 text-reward-text"
+            href="/compte"
+            aria-label="Mon compte"
+            title="Mon compte"
+            className="-mr-2 flex h-11 w-11 items-center justify-center rounded-full text-brand-navy
+                       active:bg-brand-blue-soft lg:hidden"
           >
-            <span className="font-mono text-sm font-bold">{numberFr.format(points)}</span>
-            <span className="font-mono text-xs font-medium">pts</span>
-            <span className="sr-only">au total, voir mon Hangar</span>
+            <CircleUserIcon className="h-7 w-7" />
           </Link>
-        )}
+        </div>
       </header>
 
       <nav aria-label="Accès rapides" className="flex flex-col gap-3 lg:grid lg:grid-cols-2">

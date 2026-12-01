@@ -36,6 +36,7 @@ Priorité absolue : une boucle simple qui marche de bout en bout, plutôt que be
   - `app/labo/` : page de test de reconnaissance (dev uniquement)
   - `app/avions/[id]/` : fiche d'un avion ; en bas, « Ajouter à ma collection », ou la prise de vue de l'utilisateur si on vient du Hangar (`?depuis=hangar`)
   - `app/photo/` : prise de photo, résultat et « Ajouter à mon Hangar » (connexion obligatoire) ; `reprise.js` garde le résultat dans sessionStorage si la session expire avant l'ajout
+  - `app/compte/` : « Mon compte » (connexion obligatoire) : pseudo, email, « Changer mon mot de passe » (`/nouveau-mot-de-passe`) et « Se déconnecter » ; accès par le bouton rond à côté des points sur l'accueil, et l'icône à droite de la barre du haut sur ordinateur
   - `app/hangar/` : Hangar de l'utilisateur (vrais avions vus et collection, score, badges) ; `actions.js` : Server Actions « Retirer de mon Hangar » et « Ajouter à ma collection »
   - `app/connexion/`, `app/inscription/` : connexion et inscription (email, mot de passe, pseudo) ; `app/auth/actions.js` : Server Actions signUp, signIn, signOut ; `app/auth/confirm/` : lien de confirmation envoyé par email
   - `app/mot-de-passe-oublie/` : « Mot de passe oublié » (lien depuis /connexion) : envoie le lien de réinitialisation (Server Action `requestPasswordReset`) ; le lien ouvre la session via `app/auth/confirm`, puis `app/nouveau-mot-de-passe/` (Server Action `updatePassword`, puis accueil). Le cookie `RESET_COOKIE` (`lib/redirection.js`) dit à `/auth/confirm` qu'un lien `?code=…` vient d'une réinitialisation
@@ -50,18 +51,20 @@ Priorité absolue : une boucle simple qui marche de bout en bout, plutôt que be
   - `app/api/evenements/import/` : tâche automatique du Calendrier (chaque lundi, `vercel.json`) : ajoute les meetings repérés sur OpenAgenda dans `events` avec `verified = false` ; protégée par `CRON_SECRET`
 - `components/` : composants réutilisables
   - `components/AircraftCard.js` : carte fiche avion (photo + données techniques)
-  - `components/SkyBackground.js` : fond ciel avec nuages des écrans principaux
+  - `components/SkyBackground.js` : fond ciel animé des écrans principaux (dégradé, grands nuages qui dérivent, petits nuages lointains qui défilent de droite à gauche) ; `components/SkyFlyers.js` : un appareil passe de temps en temps derrière les nuages (hélice, ligne, militaire, hélicoptère en diagonale, oiseaux), rien si l'utilisateur a demandé moins d'animations
   - `components/HomeLogoLink.js` : logo cliquable en haut à droite (Rechercher, Shows & meetings) qui ramène à l'accueil, avec un halo à l'arrivée (`animate-halo`) ; masqué sur ordinateur
   - `components/TopNav.js` : barre de navigation du haut, sur ordinateur (lg: 1024 px et plus) ; la barre du bas (BottomNav) est masquée
   - `components/CollectibleCard.js` : carte à collectionner (recto, verso, retournement), cadre en métal selon la rareté
-- `public/` : logo (`logo-flight-hunter.png`), icônes de l'appli (`icons/`), nuages du fond ciel (`sky-clouds.svg`)
-- `proxy.js` (remplace `middleware.js` dans Next 16) : rafraîchit la session Supabase et renvoie vers `/connexion` les pages protégées (`/`, `/hangar`, `/classement`, `/ciel`)
+- `public/` : logo (`logo-flight-hunter.png`), icônes de l'appli (`icons/`) ; `sw.js` (service worker : page `hors-ligne.html` quand le téléphone n'a pas de réseau, rien d'autre en cache) ; `.well-known/assetlinks.json` (lien entre le site et l'appli Android `net.flighthunter.app` : empreinte de la clé de signature)
+- `components/ServiceWorkerRegister.js` : enregistre `public/sw.js` (production seulement), placé dans `app/layout.js`
+- `app/manifest.js` : manifeste de l'appli installable (nom, icônes, couleurs) ; base de l'appli Android : garder `id` et `start_url` à `/`
+- `proxy.js` (remplace `middleware.js` dans Next 16) : rafraîchit la session Supabase et renvoie vers `/connexion` les pages protégées (`/`, `/hangar`, `/classement`, `/ciel`, `/compte`)
 - `lib/supabase/` : clients Supabase (navigateur, serveur, `proxy.js` pour la session, et `admin.js` avec la clé service_role, serveur uniquement)
 - `lib/auth.js` : `getCurrentUser`, `requireUser`, `getMyProfile` (pseudo lu dans `profiles`), serveur uniquement
 - `lib/redirection.js` : paramètre `?suivant=` de la connexion, limité aux chemins internes
 - `lib/captures.js` : captures de l'utilisateur connecté et adresses signées de ses photos (serveur)
 - `lib/enregistrer-capture.js` : envoi de la photo et création de la capture depuis le navigateur, avec délais maximum et nouvel essai sans doublon
-- `components/HangarTile.js`, `components/RemoveCaptureButton.js`, `components/AddToCollectionButton.js`, `components/AuthForm.js` : vignette du Hangar, boutons du Hangar, champs des formulaires de connexion
+- `components/HangarTile.js`, `components/RemoveCaptureButton.js`, `components/AddToCollectionButton.js`, `components/AuthForm.js` : vignette du Hangar, boutons du Hangar, champs des formulaires de connexion ; `components/PasswordField.js` : champ mot de passe avec l'œil pour l'afficher ou le masquer
 - `lib/catalogue.js` : recherche d'un avion dans la table `aircraft` par ses alias, ajout automatique d'un avion trouvé sur Wikidata
 - `lib/identification.js` : appel à Gemini. `identifyAircraftFree` (identification libre, utilisée par l'appli) ; `identifyAircraft` + `loadCatalogue` (mode catalogue, gardé pour `npm run test:vision`)
 - `lib/wikidata.js` : fiche d'un avion depuis son nom (recherche Wikidata, données techniques, photo Commons, résumé Wikipédia, rareté), gardée en mémoire 24 h ; `parseAircraft` et `toAircraftRow` sont partagés avec le script d'import
@@ -257,6 +260,14 @@ La référence est la charte « Flight Hunter » et le Figma « Appli aviation �
 - Ne pas toucher aux fichiers hors du périmètre de la tâche sans le signaler.
 - Pas de refonte globale ni de changement de stack sans décision d'équipe.
 - Messages de commit en français, au présent : « ajoute l'écran fiche avion ».
+
+## Appli Android
+
+APK généré avec [PWABuilder](https://www.pwabuilder.com) à partir de https://www.flighthunter.net (Trusted Web Activity : le site s'affiche en plein écran dans une vraie appli Android, via Chrome). Pas de Play Store pour l'instant (décision du 01/12/2026) : l'APK s'installe directement sur les téléphones.
+
+- Toute mise à jour du site arrive dans l'appli sans réinstaller l'APK. Regénérer l'APK seulement si le nom, l'icône, les couleurs ou l'adresse changent.
+- La clé de signature (`signing.keystore`) et ses mots de passe, fournis par PWABuilder, ne vont **jamais** dans le dépôt : ils sont gardés hors de GitHub par l'équipe. Sans eux, impossible de publier une mise à jour de l'APK sous le même nom.
+- `public/.well-known/assetlinks.json` contient l'empreinte SHA-256 de cette clé : sans lui, l'appli affiche une barre d'adresse en haut.
 
 ## À faire avant lancement public
 

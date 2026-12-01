@@ -8,14 +8,15 @@
  * (components/BottomNav.js) qui s'affiche à la place.
  *
  * Logo et nom de l'appli · Accueil · Hangar · Recherche · Calendrier · Classement · Ciel ·
- * bouton « Importer une photo » (pour les photos d'un appareil photo).
+ * bouton « Importer une photo » (pour les photos d'un appareil photo) ·
+ * icône « Mon compte ».
  * Placée une seule fois dans app/layout.js, avant le contenu de la page.
  */
 
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { CameraIcon } from '@/components/icons';
+import { CameraIcon, CircleUserIcon } from '@/components/icons';
 
 const LINKS = [
   { href: '/',           label: 'Accueil' },
@@ -68,6 +69,17 @@ export default function TopNav() {
         >
           <CameraIcon className="h-5 w-5" />
           Importer une photo
+        </Link>
+
+        <Link
+          href="/compte"
+          aria-label="Mon compte"
+          title="Mon compte"
+          aria-current={pathname.startsWith('/compte') ? 'page' : undefined}
+          className={`-ml-4 flex h-11 w-11 items-center justify-center rounded-full hover:bg-brand-blue-soft
+                      ${pathname.startsWith('/compte') ? 'text-brand-blue' : 'text-brand-navy'}`}
+        >
+          <CircleUserIcon className="h-7 w-7" />
         </Link>
       </div>
     </header>
