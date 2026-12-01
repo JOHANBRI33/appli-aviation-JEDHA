@@ -36,6 +36,7 @@ Priorité absolue : une boucle simple qui marche de bout en bout, plutôt que be
   - `app/photo/` : prise de photo, résultat et « Ajouter à mon Hangar » (connexion obligatoire) ; `reprise.js` garde le résultat dans sessionStorage si la session expire avant l'ajout
   - `app/hangar/` : Hangar de l'utilisateur (vrais avions vus et collection, score, badges) ; `actions.js` : Server Actions « Retirer de mon Hangar » et « Ajouter à ma collection »
   - `app/connexion/`, `app/inscription/` : connexion et inscription (email, mot de passe, pseudo) ; `app/auth/actions.js` : Server Actions signUp, signIn, signOut ; `app/auth/confirm/` : lien de confirmation envoyé par email
+  - `app/mot-de-passe-oublie/` : « Mot de passe oublié » (lien depuis /connexion) : envoie le lien de réinitialisation (Server Action `requestPasswordReset`) ; le lien ouvre la session via `app/auth/confirm`, puis `app/nouveau-mot-de-passe/` (Server Action `updatePassword`, puis accueil). Le cookie `RESET_COOKIE` (`lib/redirection.js`) dit à `/auth/confirm` qu'un lien `?code=…` vient d'une réinitialisation
   - `app/choisir-pseudo/` : « Choisis ton pseudo » pour un compte connecté sans profil (créé avant la migration 003) ; `/hangar`, `/photo` et « Ajouter à ma collection » y renvoient (`requireProfile` dans `lib/auth.js`)
   - `app/calendrier/` : meetings et salons de la saison, filtrables par mois (écran 12)
   - `app/hangar/carte/[id]/` : carte à collectionner d'un avion vu en vrai (écrans 13 et 13b)
