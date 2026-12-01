@@ -27,10 +27,9 @@ import SkyBackground from '@/components/SkyBackground';
 import BackButton from '@/components/BackButton';
 import RarityBadge from '@/components/RarityBadge';
 import { pointsForRarity, RARITY_LEVELS } from '@/lib/points';
-import { CameraIcon, LogOutIcon, TrophyIcon, WarehouseIcon } from '@/components/icons';
+import { CameraIcon, TrophyIcon, WarehouseIcon } from '@/components/icons';
 import { requireProfile } from '@/lib/auth';
 import { getMyCaptures, signPhotoUrls } from '@/lib/captures';
-import { signOut } from '@/app/auth/actions';
 import HangarTabs from './HangarTabs';
 
 export const metadata = { title: 'Mon Hangar — Flight Hunter' };
@@ -63,18 +62,9 @@ export default function HangarPage() {
 
       <BackButton />
 
-      <header className="flex items-center justify-between pb-4.5">
-        <h1 className="typo-title-lg text-ink">Mon Hangar</h1>
-        {/* Déconnexion : formulaire qui appelle la Server Action signOut */}
-        <form action={signOut}>
-          <button
-            type="submit"
-            className="-mr-2 flex min-h-11 items-center gap-1.5 px-2 text-sm font-semibold text-brand-blue"
-          >
-            <LogOutIcon className="h-4.5 w-4.5" />
-            Se déconnecter
-          </button>
-        </form>
+      {/* Titre seul sur sa ligne (« Se déconnecter » est dans Mon compte, /compte) */}
+      <header className="pb-4.5">
+        <h1 className="typo-title-lg whitespace-nowrap text-ink">Mon Hangar</h1>
       </header>
 
       <Suspense fallback={<p className="typo-body text-ink-muted">Chargement du Hangar…</p>}>
