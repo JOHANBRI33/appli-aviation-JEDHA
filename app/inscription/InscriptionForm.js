@@ -16,6 +16,7 @@ import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { signUp } from '@/app/auth/actions'
 import { TextField, FormError, SubmitButton } from '@/components/AuthForm'
+import PasswordField from '@/components/PasswordField'
 import { MailIcon } from '@/components/icons'
 import { safeNextPath } from '@/lib/redirection'
 
@@ -52,10 +53,9 @@ export default function InscriptionForm() {
         required
         defaultValue={state?.values?.email}
       />
-      <TextField
+      <PasswordField
         label="Mot de passe"
         name="password"
-        type="password"
         autoComplete="new-password"
         required
         minLength={8}
