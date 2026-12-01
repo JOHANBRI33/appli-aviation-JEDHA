@@ -5,15 +5,16 @@
  *
  * Avions et oiseaux qui traversent le fond ciel (SkyBackground), un seul à la
  * fois, chacun son tour :
- *   avion à hélice → avion de ligne → avion militaire → Flyer des frères
- *   Wright → volée d'oiseaux → et on recommence.
+ *   avion à hélice → avion de ligne → avion militaire → hélicoptère (qui
+ *   monte en diagonale) → volée d'oiseaux → et on recommence.
  *
  * Dessins en silhouettes simples, dans le style des nuages, en bleu nuit très
  * pâle : c'est un décor, il ne doit pas gêner la lecture.
  *
  * Fonctionnement :
  *   - après une courte attente, on affiche l'appareil suivant ; l'animation
- *     CSS sky-cross le fait traverser l'écran de gauche à droite ;
+ *     CSS sky-cross le fait traverser l'écran de gauche à droite
+ *     (sky-climb pour l'hélicoptère : de gauche à droite en montant) ;
  *   - à la fin de la traversée (événement animationend), on le retire, on
  *     attend PAUSE_MS, puis on passe au suivant ;
  *   - la variable nextIndex est gardée en dehors du composant : quand on
@@ -34,13 +35,14 @@ let nextIndex = 0;
  * Les appareils, dans l'ordre de passage.
  * width : largeur affichée (px) ; top : altitude (% de la hauteur de l'écran) ;
  * duration : durée de la traversée (s) ; opacity : plus loin = plus pâle ;
- * bob : léger tangage de haut en bas (petits avions lents).
+ * bob : léger tangage de haut en bas (petits avions lents) ;
+ * path : trajet (animation CSS de app/globals.css), sky-cross par défaut.
  */
 const FLYERS = [
   { name: 'helice',    Drawing: PropPlane,    width: 58,  top: 22, duration: 13, opacity: 0.32, bob: true },
   { name: 'ligne',     Drawing: Airliner,     width: 210, top: 9,  duration: 20, opacity: 0.26 },
   { name: 'militaire', Drawing: FighterJet,   width: 66,  top: 15, duration: 5,  opacity: 0.34 },
-  { name: 'wright',    Drawing: WrightFlyer,  width: 84,  top: 27, duration: 18, opacity: 0.32, bob: true },
+  { name: 'helico',    Drawing: Helicopter,   width: 70,  top: 42, duration: 12, opacity: 0.34, path: 'sky-climb' },
   { name: 'oiseaux',   Drawing: Birds,        width: 62,  top: 19, duration: 15, opacity: 0.38, bob: true },
 ];
 
@@ -65,7 +67,7 @@ export default function SkyFlyers() {
 
   if (current === null) return null;
 
-  const { name, Drawing, width, top, duration, opacity, bob } = FLYERS[current];
+  const { name, Drawing, width, top, duration, opacity, bob, path = 'sky-cross' } = FLYERS[current];
 
   return (
     <div
@@ -75,7 +77,7 @@ export default function SkyFlyers() {
         top: `${top}%`,
         width,
         opacity,
-        animation: `sky-cross ${duration}s linear forwards`,
+        animation: `${path} ${duration}s linear forwards`,
       }}
       onAnimationEnd={(event) => {
         // Seule la fin de la traversée compte (pas le tangage ni les ailes).
@@ -144,31 +146,26 @@ function FighterJet() {
   );
 }
 
-/** Flyer des frères Wright (1903) : biplan, gouvernail à l'arrière, profondeur à l'avant. */
-function WrightFlyer() {
+/**
+ * Hélicoptère, penché vers l'avant comme en vol.
+ * Le rotor principal (vu de profil) s'allonge et se raccourcit très vite,
+ * le rotor de queue tourne : on croit les voir tourner.
+ */
+function Helicopter() {
   return (
-    <svg
-      viewBox="0 0 90 30"
-      className="h-auto w-full"
-      fill="currentColor"
-      stroke="currentColor"
-      strokeWidth="1"
-      strokeLinecap="round"
-    >
-      {/* Les deux ailes et leurs montants */}
-      <rect x="20" y="8" width="44" height="2" rx="1" stroke="none" />
-      <rect x="20" y="20" width="44" height="2" rx="1" stroke="none" />
-      <path d="M24 10 V20 M33 10 V20 M42 10 V20 M51 10 V20 M60 10 V20" fill="none" />
-      {/* Gouvernail de profondeur, à l'avant */}
-      <path d="M64 9 L78 12 M64 21 L78 17" fill="none" />
-      <rect x="74" y="11" width="12" height="1.6" rx="0.8" stroke="none" />
-      <rect x="74" y="16.5" width="12" height="1.6" rx="0.8" stroke="none" />
-      {/* Gouvernail de direction, à l'arrière */}
-      <path d="M20 10 L10 11 M20 21 L10 20" fill="none" />
-      <rect x="5" y="9" width="1.6" height="12" rx="0.8" stroke="none" />
-      <rect x="9" y="9" width="1.6" height="12" rx="0.8" stroke="none" />
-      {/* Le pilote, allongé sur l'aile du bas */}
-      <circle cx="42" cy="18" r="1.8" stroke="none" />
+    <svg viewBox="0 0 80 36" className="h-auto w-full rotate-6" fill="currentColor">
+      {/* Rotor principal et son mât */}
+      <rect x="16" y="5" width="56" height="2" rx="1" className="animate-rotor" />
+      <rect x="43" y="6" width="2.5" height="8" />
+      {/* Cabine, avec une vitre plus claire */}
+      <path d="M30 14 C40 11.5 52 12.5 58 18 C61 21 60 25 54 26 L34 26 C28 26 26 22 26 19 Z" />
+      <path d="M48 15 C53 15.5 56 17.5 57.5 20 L49 20 Z" className="fill-cloud" opacity="0.55" />
+      {/* Poutre de queue, dérive et rotor de queue */}
+      <path d="M28 17 L5 15 L5 18 L28 22 Z" />
+      <path d="M2 8 L6 8 L8 18 L3 18 Z" />
+      <rect x="3.3" y="7" width="1.6" height="11" rx="0.8" className="animate-rotor-tail" />
+      {/* Patins */}
+      <path d="M37 26 L35 30 M52 26 L54 30 M30 30 L61 30" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
     </svg>
   );
 }

@@ -46,7 +46,7 @@ Priorité absolue : une boucle simple qui marche de bout en bout, plutôt que be
   - `app/api/evenements/import/` : tâche automatique du Calendrier (chaque lundi, `vercel.json`) : ajoute les meetings repérés sur OpenAgenda dans `events` avec `verified = false` ; protégée par `CRON_SECRET`
 - `components/` : composants réutilisables
   - `components/AircraftCard.js` : carte fiche avion (photo + données techniques)
-  - `components/SkyBackground.js` : fond ciel animé des écrans principaux (dégradé, grands nuages qui dérivent, petits nuages lointains qui défilent de droite à gauche) ; `components/SkyFlyers.js` : un appareil passe de temps en temps derrière les nuages (hélice, ligne, militaire, Flyer des frères Wright, oiseaux), rien si l'utilisateur a demandé moins d'animations
+  - `components/SkyBackground.js` : fond ciel animé des écrans principaux (dégradé, grands nuages qui dérivent, petits nuages lointains qui défilent de droite à gauche) ; `components/SkyFlyers.js` : un appareil passe de temps en temps derrière les nuages (hélice, ligne, militaire, hélicoptère en diagonale, oiseaux), rien si l'utilisateur a demandé moins d'animations
   - `components/HomeLogoLink.js` : logo cliquable en haut à droite (Rechercher, Shows & meetings) qui ramène à l'accueil, avec un halo à l'arrivée (`animate-halo`) ; masqué sur ordinateur
   - `components/TopNav.js` : barre de navigation du haut, sur ordinateur (lg: 1024 px et plus) ; la barre du bas (BottomNav) est masquée
   - `components/CollectibleCard.js` : carte à collectionner (recto, verso, retournement), cadre en métal selon la rareté

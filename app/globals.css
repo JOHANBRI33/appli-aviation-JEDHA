@@ -103,6 +103,17 @@
     0%, 100% { transform: translateY(0); }
     50%      { transform: translateY(-4px); }
   }
+  /* Rotor principal d'hélicoptère vu de profil : il s'allonge et se raccourcit très vite. */
+  --animate-rotor: rotor 0.16s linear infinite alternate;
+  @keyframes rotor {
+    from { transform: scaleX(1); }
+    to   { transform: scaleX(0.12); }
+  }
+  /* Rotor de queue qui tourne. */
+  --animate-rotor-tail: rotor-tail 0.25s linear infinite;
+  @keyframes rotor-tail {
+    to { transform: rotate(360deg); }
+  }
   /* Battement d'ailes d'un oiseau (durée par oiseau). */
   --animate-wing-flap: wing-flap 0.6s ease-in-out infinite alternate;
   @keyframes wing-flap {
@@ -230,8 +241,16 @@
   to   { transform: translateX(100vw); }
 }
 
-/* Les ailes battent autour de leur milieu. */
-.animate-wing-flap {
+/* Hélicoptère : traverse l'écran de gauche à droite en montant (diagonale). */
+@keyframes sky-climb {
+  from { transform: translate(-100%, 0); }
+  to   { transform: translate(100vw, -32vh); }
+}
+
+/* Les ailes battent et les rotors tournent autour de leur milieu. */
+.animate-wing-flap,
+.animate-rotor,
+.animate-rotor-tail {
   transform-box: fill-box;
   transform-origin: center;
 }
