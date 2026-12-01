@@ -34,6 +34,7 @@ Priorité absolue : une boucle simple qui marche de bout en bout, plutôt que be
   - `app/labo/` : page de test de reconnaissance (dev uniquement)
   - `app/avions/[id]/` : fiche d'un avion ; en bas, « Ajouter à ma collection », ou la prise de vue de l'utilisateur si on vient du Hangar (`?depuis=hangar`)
   - `app/photo/` : prise de photo, résultat et « Ajouter à mon Hangar » (connexion obligatoire) ; `reprise.js` garde le résultat dans sessionStorage si la session expire avant l'ajout
+  - `app/compte/` : « Mon compte » (connexion obligatoire) : pseudo, email, « Changer mon mot de passe » (`/nouveau-mot-de-passe`) et « Se déconnecter » ; accès par le bouton rond à côté des points sur l'accueil, et l'icône à droite de la barre du haut sur ordinateur
   - `app/hangar/` : Hangar de l'utilisateur (vrais avions vus et collection, score, badges) ; `actions.js` : Server Actions « Retirer de mon Hangar » et « Ajouter à ma collection »
   - `app/connexion/`, `app/inscription/` : connexion et inscription (email, mot de passe, pseudo) ; `app/auth/actions.js` : Server Actions signUp, signIn, signOut ; `app/auth/confirm/` : lien de confirmation envoyé par email
   - `app/mot-de-passe-oublie/` : « Mot de passe oublié » (lien depuis /connexion) : envoie le lien de réinitialisation (Server Action `requestPasswordReset`) ; le lien ouvre la session via `app/auth/confirm`, puis `app/nouveau-mot-de-passe/` (Server Action `updatePassword`, puis accueil). Le cookie `RESET_COOKIE` (`lib/redirection.js`) dit à `/auth/confirm` qu'un lien `?code=…` vient d'une réinitialisation
@@ -53,7 +54,7 @@ Priorité absolue : une boucle simple qui marche de bout en bout, plutôt que be
 - `public/` : logo (`logo-flight-hunter.png`), icônes de l'appli (`icons/`) ; `sw.js` (service worker : page `hors-ligne.html` quand le téléphone n'a pas de réseau, rien d'autre en cache) ; `.well-known/assetlinks.json` (lien entre le site et l'appli Android `net.flighthunter.app` : empreinte de la clé de signature)
 - `components/ServiceWorkerRegister.js` : enregistre `public/sw.js` (production seulement), placé dans `app/layout.js`
 - `app/manifest.js` : manifeste de l'appli installable (nom, icônes, couleurs) ; base de l'appli Android : garder `id` et `start_url` à `/`
-- `proxy.js` (remplace `middleware.js` dans Next 16) : rafraîchit la session Supabase et renvoie vers `/connexion` les pages protégées (`/`, `/hangar`, `/classement`)
+- `proxy.js` (remplace `middleware.js` dans Next 16) : rafraîchit la session Supabase et renvoie vers `/connexion` les pages protégées (`/`, `/hangar`, `/classement`, `/compte`)
 - `lib/supabase/` : clients Supabase (navigateur, serveur, `proxy.js` pour la session, et `admin.js` avec la clé service_role, serveur uniquement)
 - `lib/auth.js` : `getCurrentUser`, `requireUser`, `getMyProfile` (pseudo lu dans `profiles`), serveur uniquement
 - `lib/redirection.js` : paramètre `?suivant=` de la connexion, limité aux chemins internes

@@ -1,0 +1,89 @@
+/**
+ * app/compte/page.js — Server Component
+ *
+ * Écran « Mon compte » : pseudo et email de l'utilisateur, « Changer mon mot
+ * de passe » et « Se déconnecter ».
+ * Accès : pastille ronde à côté des points sur l'accueil, et icône à droite
+ * de la barre du haut sur ordinateur.
+ *
+ * Connexion obligatoire (requireProfile, en plus du proxy). La session se lit
+ * dans un <Suspense> (cacheComponents, voir lib/auth.js).
+ *
+ * Plus tard : c'est ici qu'on pourra choisir un avatar.
+ */
+
+import { Suspense } from 'react';
+import Link from 'next/link';
+import SkyBackground from '@/components/SkyBackground';
+import BackButton from '@/components/BackButton';
+import { ChevronRightIcon, KeyRoundIcon, LogOutIcon } from '@/components/icons';
+import { requireProfile } from '@/lib/auth';
+import { signOut } from '@/app/auth/actions';
+
+export const metadata = { title: 'Mon compte — Flight Hunter' };
+
+export default function ComptePage() {
+  return (
+    <main className="relative mx-auto flex w-full max-w-md flex-1 flex-col px-6 pt-3 pb-8 lg:pt-8">
+      <SkyBackground />
+
+      <BackButton />
+
+      <header className="pb-5">
+        <h1 className="typo-title-lg text-ink">Mon compte</h1>
+      </header>
+
+      <Suspense fallback={<p className="typo-body text-ink-muted">Chargement…</p>}>
+        <CompteContent />
+      </Suspense>
+    </main>
+  );
+}
+
+async function CompteContent() {
+  const { user, profile } = await requireProfile('/compte');
+
+  return (
+    <div className="flex flex-col gap-3">
+      {/* Carte d'identité : initiale du pseudo, pseudo et email */}
+      <section className="flex items-center gap-4 rounded-lg border border-line bg-surface-raised p-4">
+        <span
+          aria-hidden="true"
+          className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-brand-navy
+                     font-display text-2xl font-bold text-on-brand uppercase"
+        >
+          {profile.username.charAt(0)}
+        </span>
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <p className="typo-item-title truncate text-ink">{profile.username}</p>
+          {user.email && <p className="typo-body-sm truncate text-ink-muted">{user.email}</p>}
+        </div>
+      </section>
+
+      {/* Changer de mot de passe : même écran que « Mot de passe oublié » */}
+      <Link
+        href="/nouveau-mot-de-passe"
+        className="flex min-h-14 items-center gap-3.5 rounded-lg border border-line bg-surface-raised px-4
+                   active:bg-brand-blue-soft"
+      >
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-brand-blue-soft text-brand-blue">
+          <KeyRoundIcon className="h-5 w-5" />
+        </span>
+        <span className="flex-1 font-semibold text-ink">Changer mon mot de passe</span>
+        <ChevronRightIcon className="h-5 w-5 text-ink-muted" />
+      </Link>
+
+      {/* Déconnexion : formulaire qui appelle la Server Action signOut */}
+      <form action={signOut} className="pt-3">
+        <button
+          type="submit"
+          className="typo-label flex h-12 w-full items-center justify-center gap-2 rounded-md border border-line
+                     bg-surface-raised text-danger active:bg-surface"
+        >
+          <LogOutIcon className="h-5 w-5" />
+          Se déconnecter
+        </button>
+      </form>
+    </div>
+  );
+}
