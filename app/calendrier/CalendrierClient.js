@@ -5,7 +5,8 @@
  *
  * Filtres par mois et liste des événements de l'écran Calendrier (écran 12).
  * Seul morceau interactif de l'écran : il garde en mémoire le mois choisi.
- * Les filtres proposés sont les mois qui ont au moins un événement.
+ * Les filtres proposés sont les mois qui ont au moins un événement ; quand la
+ * liste couvre plusieurs saisons, ils portent aussi l'année (« Mai 2028 »).
  *
  * Props :
  *   events  {object[]}  événements de la table events (lib/evenements.js), déjà triés par date
@@ -33,12 +34,24 @@ function datesLabel(event) {
   return `Du ${sameMonth ? dayOf(event.start) : start} au ${end}`;
 }
 
-export default function CalendrierClient({ events }) {
-  const [month, setMonth] = useState(null); // null = tous les mois
+/** Clé d'un mois précis : « 2027-5 » (mai 2027 et mai 2028 sont deux filtres). */
+const monthKey = event => `${event.season}-${event.month}`;
 
-  const months = [...new Set(events.map(event => event.month))];
-  const filters = [{ id: null, label: 'Tous' }, ...months.map(m => ({ id: m, label: MONTHS[m - 1] }))];
-  const shown = month === null ? events : events.filter(event => event.month === month);
+export default function CalendrierClient({ events }) {
+  const [month, setMonth] = useState(null); // clé du mois choisi, null = tous
+
+  if (events.length === 0) return <NoEvents />;
+
+  const severalSeasons = new Set(events.map(event => event.season)).size > 1;
+  const months = [...new Map(events.map(event => [monthKey(event), event])).values()];
+  const filters = [
+    { id: null, label: 'Tous' },
+    ...months.map(event => ({
+      id: monthKey(event),
+      label: severalSeasons ? `${MONTHS[event.month - 1]} ${event.season}` : MONTHS[event.month - 1],
+    })),
+  ];
+  const shown = month === null ? events : events.filter(event => monthKey(event) === month);
 
   return (
     <div className="flex flex-col gap-3">
@@ -49,7 +62,7 @@ export default function CalendrierClient({ events }) {
           return (
             // Bouton de 44 px de haut (cible tactile), pastille dedans
             <button
-              key={label}
+              key={id ?? 'tous'}
               type="button"
               aria-pressed={active}
               onClick={() => setMonth(id)}
@@ -118,12 +131,25 @@ function EventRow({ event }) {
             rel="noopener noreferrer"
             className="flex min-h-8 items-center gap-1 self-start text-[13px] font-semibold text-brand-blue"
           >
-            Site officiel
+            {/* Un événement repéré sur OpenAgenda renvoie vers sa page OpenAgenda */}
+            {event.source === 'openagenda' ? 'Voir sur OpenAgenda' : 'Site officiel'}
             <ExternalLinkIcon className="h-3.5 w-3.5" />
-            <span className="sr-only">de {event.name} (nouvel onglet)</span>
+            <span className="sr-only">{event.source === 'openagenda' ? ' : ' : ' de '}{event.name} (nouvel onglet)</span>
           </a>
         )}
       </div>
     </article>
+  );
+}
+
+/** Aucun meeting à venir (fin de saison, dates de la suivante pas encore relues). */
+function NoEvents() {
+  return (
+    <div className="flex flex-col items-start gap-2 rounded-lg border border-line bg-surface-raised p-4">
+      <h2 className="typo-title-md text-ink">Aucun meeting annoncé</h2>
+      <p className="typo-body text-ink-muted">
+        Les dates de la prochaine saison arrivent au fil des annonces des organisateurs. Reviens bientôt !
+      </p>
+    </div>
   );
 }
