@@ -24,10 +24,11 @@ import Link from 'next/link';
 import { cacheLife } from 'next/cache';
 import { createClient } from '@supabase/supabase-js';
 import SkyBackground from '@/components/SkyBackground';
+import BackButton from '@/components/BackButton';
 import RarityBadge from '@/components/RarityBadge';
 import { pointsForRarity, RARITY_LEVELS } from '@/lib/points';
 import { CameraIcon, LogOutIcon, WarehouseIcon } from '@/components/icons';
-import { getMyProfile, requireUser } from '@/lib/auth';
+import { requireProfile } from '@/lib/auth';
 import { getMyCaptures, signPhotoUrls } from '@/lib/captures';
 import { signOut } from '@/app/auth/actions';
 import HangarTabs from './HangarTabs';
@@ -60,6 +61,8 @@ export default function HangarPage() {
     <main className="relative mx-auto flex w-full max-w-md flex-1 flex-col px-6 pt-3 pb-8 lg:max-w-5xl lg:pt-8">
       <SkyBackground />
 
+      <BackButton />
+
       <header className="flex items-center justify-between pb-4.5">
         <h1 className="typo-title-lg text-ink">Mon Hangar</h1>
         {/* Déconnexion : formulaire qui appelle la Server Action signOut */}
@@ -84,13 +87,13 @@ export default function HangarPage() {
 async function HangarContent() {
   // Page réservée aux utilisateurs connectés (le proxy redirige déjà, mais
   // chaque page vérifie elle-même la session : lib/auth.js)
-  const user = await requireUser('/hangar');
+  // Compte sans profil → « Choisis ton pseudo » (lib/auth.js)
+  const { profile } = await requireProfile('/hangar');
 
-  // Trois lectures indépendantes, lancées en même temps
-  const [catalogue, captures, profile] = await Promise.all([
+  // Deux lectures indépendantes, lancées en même temps
+  const [catalogue, captures] = await Promise.all([
     getCatalogue(),
     getMyCaptures(),
-    getMyProfile(user.id),
   ]);
   const byId = new Map(catalogue.map(aircraft => [aircraft.id, aircraft]));
 
@@ -108,7 +111,7 @@ async function HangarContent() {
   // Collection : déjà triée par date d'ajout (getMyCaptures)
   const collectionItems = withAircraft.filter(item => item.capture.status === 'collection');
 
-  const pseudo = profile?.username;
+  const pseudo = profile.username;
   if (withAircraft.length === 0) return <EmptyHangar pseudo={pseudo} />;
 
   // Adresses temporaires des photos des avions vus en vrai, en un seul appel
