@@ -28,12 +28,12 @@ export default function HomeLogoLink() {
       href="/"
       aria-label="Flight Hunter, retour à l’accueil"
       title="Retour à l’accueil"
-      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line
+      className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full border border-line
                  bg-surface-raised transition duration-150 ease-out motion-safe:animate-halo
                  hover:scale-105 hover:border-brand-blue
                  active:scale-95 active:border-brand-blue active:bg-brand-blue-soft lg:hidden"
     >
-      <Image src="/icons/icon-192.png" alt="" width={34} height={34} className="rounded-full" />
+      <Image src="/icons/icon-192.png" alt="" width={42} height={42} className="rounded-full" />
     </Link>
   );
 }
