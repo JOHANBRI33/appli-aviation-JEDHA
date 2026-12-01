@@ -3,11 +3,17 @@
  *
  * Briques communes aux écrans /connexion et /inscription :
  * champ de saisie, message d'erreur, bouton principal.
+ * Le champ mot de passe (avec l'œil) est à part : components/PasswordField.js.
  * Pas de 'use client' : ces composants n'ont pas d'état, ils peuvent être
  * utilisés côté serveur comme côté navigateur.
  */
 
 import { CircleAlertIcon } from '@/components/icons'
+
+/** Apparence d'un champ de saisie (partagée avec components/PasswordField.js). */
+export const INPUT_CLASS =
+  'typo-body-lg h-13 rounded-md border-[1.5px] border-line bg-surface-raised px-3.5 ' +
+  'text-ink outline-none placeholder:text-ink-muted focus:border-ink'
 
 /**
  * Champ de formulaire avec son libellé au-dessus (et une aide facultative).
@@ -24,8 +30,7 @@ export function TextField({ label, name, hint, ...inputProps }) {
         id={name}
         name={name}
         aria-describedby={hintId}
-        className="typo-body-lg h-13 rounded-md border-[1.5px] border-line bg-surface-raised px-3.5
-                   text-ink outline-none placeholder:text-ink-muted focus:border-ink"
+        className={INPUT_CLASS}
         {...inputProps}
       />
       {hint && <p id={hintId} className="typo-body-sm text-ink-muted">{hint}</p>}

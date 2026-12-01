@@ -13,6 +13,7 @@ import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { signIn } from '@/app/auth/actions'
 import { TextField, FormError, SubmitButton } from '@/components/AuthForm'
+import PasswordField from '@/components/PasswordField'
 import { safeNextPath } from '@/lib/redirection'
 
 // Messages affichés quand on arrive ici avec ?erreur=…
@@ -42,10 +43,9 @@ export default function ConnexionForm() {
         required
         defaultValue={state?.values?.email}
       />
-      <TextField
+      <PasswordField
         label="Mot de passe"
         name="password"
-        type="password"
         autoComplete="current-password"
         required
       />

@@ -60,7 +60,7 @@ Priorité absolue : une boucle simple qui marche de bout en bout, plutôt que be
 - `lib/redirection.js` : paramètre `?suivant=` de la connexion, limité aux chemins internes
 - `lib/captures.js` : captures de l'utilisateur connecté et adresses signées de ses photos (serveur)
 - `lib/enregistrer-capture.js` : envoi de la photo et création de la capture depuis le navigateur, avec délais maximum et nouvel essai sans doublon
-- `components/HangarTile.js`, `components/RemoveCaptureButton.js`, `components/AddToCollectionButton.js`, `components/AuthForm.js` : vignette du Hangar, boutons du Hangar, champs des formulaires de connexion
+- `components/HangarTile.js`, `components/RemoveCaptureButton.js`, `components/AddToCollectionButton.js`, `components/AuthForm.js` : vignette du Hangar, boutons du Hangar, champs des formulaires de connexion ; `components/PasswordField.js` : champ mot de passe avec l'œil pour l'afficher ou le masquer
 - `lib/catalogue.js` : recherche d'un avion dans la table `aircraft` par ses alias, ajout automatique d'un avion trouvé sur Wikidata
 - `lib/identification.js` : appel à Gemini. `identifyAircraftFree` (identification libre, utilisée par l'appli) ; `identifyAircraft` + `loadCatalogue` (mode catalogue, gardé pour `npm run test:vision`)
 - `lib/wikidata.js` : fiche d'un avion depuis son nom (recherche Wikidata, données techniques, photo Commons, résumé Wikipédia, rareté), gardée en mémoire 24 h ; `parseAircraft` et `toAircraftRow` sont partagés avec le script d'import
