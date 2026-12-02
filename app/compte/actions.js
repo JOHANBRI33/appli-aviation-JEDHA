@@ -10,8 +10,8 @@
  * Étapes, dans cet ordre :
  *   1. vérifier la session et la confirmation (le pseudo retapé) ;
  *   2. supprimer toutes les photos de l'utilisateur (dossier <user_id>/ du
- *      bucket privé captures), AVEC SA SESSION : la RLS du Storage ne
- *      l'autorise que dans son propre dossier ;
+ *      bucket privé captures) et sa photo de profil (bucket profile-photos),
+ *      AVEC SA SESSION : la RLS du Storage ne l'autorise que pour ses fichiers ;
  *   3. supprimer le compte (auth.users). Supabase ne permet cette opération
  *      qu'avec la clé service_role : c'est le seul usage de cette clé pour un
  *      compte utilisateur, et il ne vise que l'appelant (son id vient de la
@@ -30,6 +30,7 @@ import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { getCurrentUser, getMyProfile } from '@/lib/auth'
 import { PHOTO_BUCKET } from '@/lib/captures'
+import { PROFILE_PHOTO_BUCKET, profilePhotoPath } from '@/lib/profile-photo-storage'
 import { loginUrl } from '@/lib/redirection'
 import { getAvatar } from '@/lib/avatars'
 
@@ -59,6 +60,7 @@ export async function deleteAccount(_prevState, formData) {
   // 2. Photos : on relit le dossier jusqu'à ce qu'il soit vide.
   try {
     await removeAllPhotos(supabase, user.id)
+    await removeProfilePhoto(supabase, user.id)
   } catch (error) {
     console.error('deleteAccount : photos non supprimées :', error.message)
     return { error: 'La suppression de tes photos a échoué. Ton compte n’a pas été supprimé : réessaie dans un instant.' }
@@ -74,6 +76,16 @@ export async function deleteAccount(_prevState, formData) {
   // 4. Le compte n'existe plus : on efface seulement les cookies de ce navigateur.
   await supabase.auth.signOut({ scope: 'local' })
   redirect('/connexion?compte=supprime')
+}
+
+/**
+ * Supprime la photo de profil (migration 010). Supprimer un fichier absent
+ * n'est pas une erreur. Bucket absent (migration pas encore exécutée) :
+ * il n'y a pas de photo à effacer.
+ */
+async function removeProfilePhoto(supabase, userId) {
+  const { error } = await supabase.storage.from(PROFILE_PHOTO_BUCKET).remove([profilePhotoPath(userId)])
+  if (error && !/bucket not found/i.test(error.message)) throw new Error(error.message)
 }
 
 /** Supprime tous les fichiers du dossier <userId>/ du bucket des photos. */

@@ -13,7 +13,7 @@
 import { connection } from 'next/server';
 import Avatar from '@/components/Avatar';
 import { CircleUserIcon } from '@/components/icons';
-import { getCurrentUser, getMyProfile } from '@/lib/auth';
+import { getCurrentUser, getMyProfile, getMyProfilePhotoUrl } from '@/lib/auth';
 
 export default async function AccountBadge({ size = 36 }) {
   // Calculé à chaque requête (session), jamais à l'avance
@@ -22,5 +22,7 @@ export default async function AccountBadge({ size = 36 }) {
   const profile = user ? await getMyProfile(user.id).catch(() => null) : null;
   if (!profile) return <CircleUserIcon className="h-7 w-7" />;
 
-  return <Avatar avatar={profile.avatar} username={profile.username} size={size} />;
+  // Sa propre photo : visible de lui seul, ce rond n'est montré qu'à lui
+  const photoUrl = await getMyProfilePhotoUrl();
+  return <Avatar photoUrl={photoUrl} avatar={profile.avatar} username={profile.username} size={size} />;
 }

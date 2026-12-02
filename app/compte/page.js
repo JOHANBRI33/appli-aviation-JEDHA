@@ -10,8 +10,10 @@
  * Connexion obligatoire (requireProfile, en plus du proxy). La session se lit
  * dans un <Suspense> (cacheComponents, voir lib/auth.js).
  *
- * Avatar : affiché en grand (96 px) dans la carte d'identité, et choisi dans
- * la grille en dessous (AvatarPicker, migration 009).
+ * Rond de l'utilisateur, en grand (96 px) dans la carte d'identité : sa
+ * photo (visible de lui seul, migration 010), sinon son avatar, sinon son
+ * initiale. En dessous : « Ma photo » (ProfilePhoto) et le choix de l'avatar
+ * (AvatarPicker, migration 009), qui est ce que voient les autres.
  */
 
 import { Suspense } from 'react';
@@ -19,9 +21,10 @@ import Link from 'next/link';
 import SkyBackground from '@/components/SkyBackground';
 import BackButton from '@/components/BackButton';
 import { ChevronRightIcon, KeyRoundIcon, LogOutIcon } from '@/components/icons';
-import { requireProfile } from '@/lib/auth';
+import { getMyProfilePhotoUrl, requireProfile } from '@/lib/auth';
 import Avatar from '@/components/Avatar';
 import AvatarPicker from './AvatarPicker';
+import ProfilePhoto from './ProfilePhoto';
 import { signOut } from '@/app/auth/actions';
 
 export const metadata = { title: 'Mon compte — Flight Hunter' };
@@ -46,17 +49,20 @@ export default function ComptePage() {
 
 async function CompteContent() {
   const { user, profile } = await requireProfile('/compte');
+  const photoUrl = await getMyProfilePhotoUrl();
 
   return (
     <div className="flex flex-col gap-3">
       {/* Carte d'identité : avatar (ou initiale du pseudo), pseudo et email */}
       <section className="flex items-center gap-4 rounded-lg border border-line bg-surface-raised p-4">
-        <Avatar avatar={profile.avatar} username={profile.username} size={96} />
+        <Avatar photoUrl={photoUrl} avatar={profile.avatar} username={profile.username} size={96} />
         <div className="flex min-w-0 flex-col gap-0.5">
           <p className="typo-item-title truncate text-ink">{profile.username}</p>
           {user.email && <p className="typo-body-sm truncate text-ink-muted">{user.email}</p>}
         </div>
       </section>
+
+      <ProfilePhoto hasPhoto={Boolean(photoUrl)} />
 
       <AvatarPicker current={profile.avatar} />
 

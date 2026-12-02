@@ -28,7 +28,7 @@ import {
   CircleUserIcon, PlaneIcon, AwardIcon,
 } from '@/components/icons';
 import HangarTile from '@/components/HangarTile';
-import { getCurrentUser, getMyProfile } from '@/lib/auth';
+import { getCurrentUser, getMyProfile, getMyProfilePhotoUrl } from '@/lib/auth';
 import Avatar from '@/components/Avatar';
 import { getMyCaptures, signPhotoUrls } from '@/lib/captures';
 import { createClient } from '@/lib/supabase/server';
@@ -49,7 +49,12 @@ const numberFr = new Intl.NumberFormat('fr-FR');
 async function getHomeData() {
   const user = await getCurrentUser();
   if (!user) return { visitor: true };
-  const profile = await getMyProfile(user.id).catch(() => null);
+  const [profile, photoUrl] = await Promise.all([
+    getMyProfile(user.id).catch(() => null),
+    getMyProfilePhotoUrl(),
+  ]);
+  // Rond « Mon compte » : sa photo (vue de lui seul), son avatar ou son initiale
+  const me = { pseudo: profile?.username ?? null, avatar: profile?.avatar ?? null, photoUrl };
 
   try {
     const seenCaptures = (await getMyCaptures())
@@ -61,10 +66,10 @@ async function getHomeData() {
       .map(capture => ({ capture, aircraft: aircraftById.get(capture.aircraft_id) }))
       .filter(item => item.aircraft?.visible);
 
-    return { pseudo: profile?.username ?? null, avatar: profile?.avatar ?? null, seen };
+    return { ...me, seen };
   } catch (error) {
     console.error(error);
-    return { pseudo: profile?.username ?? null, avatar: profile?.avatar ?? null, seen: null };
+    return { ...me, seen: null };
   }
 }
 
@@ -113,9 +118,9 @@ async function HomeContent() {
   // Prefetching ») et bute sur la vérification du jeton de session, qui lit
   // l'heure (erreur « blocking-prerender-current-time »).
   await connection();
-  const { visitor, pseudo, avatar, seen } = await getHomeData();
+  const { visitor, pseudo, avatar, photoUrl, seen } = await getHomeData();
   if (visitor) return <VisitorHome />;
-  if (!seen) return <HomeView pseudo={pseudo} avatar={avatar} />;
+  if (!seen) return <HomeView pseudo={pseudo} avatar={avatar} photoUrl={photoUrl} />;
 
   const recent = seen.slice(0, RECENT_COUNT);
   // Adresses temporaires des photos de l'utilisateur, en un seul appel
@@ -125,6 +130,7 @@ async function HomeContent() {
     <HomeView
       pseudo={pseudo}
       avatar={avatar}
+      photoUrl={photoUrl}
       points={totalPoints(seen)}
       hangarText={hangarSummary(seen)}
       recent={recent.map(({ capture, aircraft }) => ({
@@ -148,7 +154,7 @@ function hangarSummary(seen) {
  * L'écran d'accueil. Sans données (pendant le chargement, ou si le Hangar
  * est illisible) : pas de pseudo, pas de points, pas de derniers ajouts.
  */
-function HomeView({ pseudo = null, avatar = null, points = null, hangarText = 'Ta collection d’avions', recent = null }) {
+function HomeView({ pseudo = null, avatar = null, photoUrl = null, points = null, hangarText = 'Ta collection d’avions', recent = null }) {
   return (
     <>
       {/* En-tête : pseudo et pastille de points */}
@@ -178,7 +184,7 @@ function HomeView({ pseudo = null, avatar = null, points = null, hangarText = 'T
                        active:bg-brand-blue-soft lg:hidden"
           >
             {pseudo
-              ? <Avatar avatar={avatar} username={pseudo} size={36} />
+              ? <Avatar photoUrl={photoUrl} avatar={avatar} username={pseudo} size={36} />
               : <CircleUserIcon className="h-7 w-7" />}
           </Link>
         </div>
