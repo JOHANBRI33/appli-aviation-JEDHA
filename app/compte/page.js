@@ -10,7 +10,8 @@
  * Connexion obligatoire (requireProfile, en plus du proxy). La session se lit
  * dans un <Suspense> (cacheComponents, voir lib/auth.js).
  *
- * Plus tard : c'est ici qu'on pourra choisir un avatar.
+ * Avatar : affiché en grand (96 px) dans la carte d'identité, et choisi dans
+ * la grille en dessous (AvatarPicker, migration 009).
  */
 
 import { Suspense } from 'react';
@@ -19,6 +20,8 @@ import SkyBackground from '@/components/SkyBackground';
 import BackButton from '@/components/BackButton';
 import { ChevronRightIcon, KeyRoundIcon, LogOutIcon } from '@/components/icons';
 import { requireProfile } from '@/lib/auth';
+import Avatar from '@/components/Avatar';
+import AvatarPicker from './AvatarPicker';
 import { signOut } from '@/app/auth/actions';
 
 export const metadata = { title: 'Mon compte — Flight Hunter' };
@@ -46,20 +49,16 @@ async function CompteContent() {
 
   return (
     <div className="flex flex-col gap-3">
-      {/* Carte d'identité : initiale du pseudo, pseudo et email */}
+      {/* Carte d'identité : avatar (ou initiale du pseudo), pseudo et email */}
       <section className="flex items-center gap-4 rounded-lg border border-line bg-surface-raised p-4">
-        <span
-          aria-hidden="true"
-          className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-brand-navy
-                     font-display text-2xl font-bold text-on-brand uppercase"
-        >
-          {profile.username.charAt(0)}
-        </span>
+        <Avatar avatar={profile.avatar} username={profile.username} size={96} />
         <div className="flex min-w-0 flex-col gap-0.5">
           <p className="typo-item-title truncate text-ink">{profile.username}</p>
           {user.email && <p className="typo-body-sm truncate text-ink-muted">{user.email}</p>}
         </div>
       </section>
+
+      <AvatarPicker current={profile.avatar} />
 
       {/* Changer de mot de passe : même écran que « Mot de passe oublié » */}
       <Link

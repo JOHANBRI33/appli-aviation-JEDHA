@@ -1,8 +1,12 @@
 'use server'
 
 /**
- * app/compte/actions.js — Server Action « Supprimer mon compte » (RGPD)
+ * app/compte/actions.js — Server Actions de « Mon compte »
  *
+ * updateAvatar : enregistre l'avatar choisi (profiles.avatar, migration 009),
+ * avec la session de l'utilisateur et la RLS (il ne modifie que son profil).
+ *
+ * deleteAccount : « Supprimer mon compte » (RGPD).
  * Étapes, dans cet ordre :
  *   1. vérifier la session et la confirmation (le pseudo retapé) ;
  *   2. supprimer toutes les photos de l'utilisateur (dossier <user_id>/ du
@@ -21,11 +25,13 @@
  */
 
 import { redirect } from 'next/navigation'
+import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { getCurrentUser, getMyProfile } from '@/lib/auth'
 import { PHOTO_BUCKET } from '@/lib/captures'
 import { loginUrl } from '@/lib/redirection'
+import { getAvatar } from '@/lib/avatars'
 
 // Le Storage renvoie au plus 100 fichiers par lecture de dossier.
 const PAGE_SIZE = 100
@@ -85,4 +91,31 @@ async function removeAllPhotos(supabase, userId) {
     if (removeError) throw new Error(removeError.message)
   }
   throw new Error('trop de photos à supprimer')
+}
+
+/**
+ * Enregistre l'avatar choisi.
+ * @param {number} avatarId numéro de 1 à 10 (lib/avatars.js)
+ * @returns {Promise<{ ok: true } | { ok: false, error: string }>}
+ */
+export async function updateAvatar(avatarId) {
+  // Adresse publique : la session est vérifiée ici, jamais l'id du navigateur
+  const user = await getCurrentUser()
+  if (!user) return { ok: false, error: 'Ta session a expiré. Reconnecte-toi pour choisir ton avatar.' }
+
+  const avatar = getAvatar(avatarId)
+  if (!avatar) return { ok: false, error: 'Cet avatar n’existe pas.' }
+
+  const supabase = await createClient()
+  const { error } = await supabase.from('profiles').update({ avatar: avatar.id }).eq('id', user.id)
+  if (error) {
+    console.error('updateAvatar :', error.code, error.message)
+    // 42703 : colonne absente, la migration 009 n'est pas encore exécutée
+    return { ok: false, error: 'Impossible d’enregistrer ton avatar pour le moment. Réessaie plus tard.' }
+  }
+
+  // Mon compte et le classement affichent le nouvel avatar
+  revalidatePath('/compte')
+  revalidatePath('/classement')
+  return { ok: true }
 }
