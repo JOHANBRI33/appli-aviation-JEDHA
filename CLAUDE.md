@@ -71,7 +71,7 @@ Priorité absolue : une boucle simple qui marche de bout en bout, plutôt que be
 - `lib/evenements.js` : `getUpcomingEvents()`, événements relus et à venir (dernier jour pas encore passé, à l'heure de Paris ; sans dates : jusqu'à la fin de leur mois), toutes saisons confondues, lus dans la table `events` et mis en cache une heure
 - `lib/agenda.js` : `eventToIcs(event)`, fichier iCalendar d'un événement sur la journée (agendas Apple, Google, Outlook), écrit sans dépendance
 - `lib/openagenda.js` : recherche des meetings aériens à venir sur OpenAgenda (API publique Opendatasoft, sans clé), triés par titre
-- `lib/adsb.js` : avions en vol via adsb.lol (`/v2/point/{lat}/{lon}/27`, rayon en milles nautiques), serveur uniquement : position arrondie à environ 5 km, réponse gardée 30 s par zone dans le cache partagé (`'use cache: remote'`), erreurs gardées aussi (30 s, ou jusqu'à `Retry-After` pour un 429), unités métriques
+- `lib/adsb.js` : avions en vol via adsb.lol (`/v2/point/{lat}/{lon}/27`, rayon en milles nautiques), serveur uniquement : position arrondie à environ 5 km, réponse gardée 30 s par zone dans le cache partagé (`'use cache: remote'`), erreurs gardées aussi (30 s pour une panne, 10 min pour un accès refusé ou bloqué, jusqu'à `Retry-After` pour un 429), un message par cas (accès refusé, accès bloqué, trop de demandes, panne), délai de 10 s, unités métriques ; réponses en erreur notées dans la console serveur (code, en-têtes utiles, début du corps, jamais la clé ni la position)
 - `lib/codes-oaci.js` : correspondance code de type OACI → avion du catalogue (table `aircraft_icao_types`), cache d'une heure ; sans la table, la carte marche sans liens vers les fiches
 - `lib/points.js` : barème de la rareté (niveau, points, badge)
 - `components/RarityTag.js` et `components/RarityBadge.js` : étiquette et badge ailé de rareté
@@ -236,7 +236,7 @@ La référence est la charte « Flight Hunter » et le Figma « Appli aviation �
   - `SUPABASE_SERVICE_ROLE_KEY` (serveur uniquement : ajout automatique d'avions au catalogue, import du Calendrier et suppression de compte, à déclarer aussi sur Vercel)
   - `VISION_API_KEY` (serveur uniquement)
   - `CRON_SECRET` (serveur uniquement : protège `/api/evenements/import`, à déclarer aussi sur Vercel, qui l'envoie à la tâche automatique). Lancer l'import à la main : `curl -H "Authorization: Bearer <CRON_SECRET>" http://localhost:3000/api/evenements/import`
-  - `ADSB_LOL_API_KEY` (serveur uniquement, facultative) : clé adsb.lol envoyée dans l'en-tête `x-api-key` ; sans clé, 500 requêtes par jour et par adresse IP (partagées avec d'autres sites sur Vercel), remises à zéro à 00:00 UTC
+  - `ADSB_LOL_API_KEY` (serveur uniquement, facultative) : clé adsb.lol envoyée dans l'en-tête `x-api-key` ; sans clé, 500 requêtes par jour et par adresse IP (partagées avec d'autres sites sur Vercel), remises à zéro à 00:00 UTC. Clé refusée (401) : la carte repasse aussitôt sans clé et ne l'envoie plus pendant 1 h (avertissement dans la console serveur)
 - L'IA de vision n'est appelée que depuis `app/api/`, jamais depuis le navigateur.
 - Supabase Auth → Redirect URLs : uniquement des adresses exactes (`http://localhost:3000/auth/confirm`, `https://www.flighthunter.net/auth/confirm`, `https://<app>.vercel.app/auth/confirm`). Jamais de joker du type `https://*-<équipe>.vercel.app/**` : n'importe qui peut créer un projet Vercel dont l'adresse se termine ainsi et recevoir les liens de connexion.
 - Chaque photo est réduite (environ 1024 px de côté) avant envoi.
