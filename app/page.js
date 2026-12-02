@@ -9,24 +9,26 @@
 //   3. « Derniers ajouts » : les 4 derniers avions vus en vrai
 // La barre de navigation du bas est ajoutée par app/layout.js.
 //
-// Écran réservé aux utilisateurs connectés : un visiteur est envoyé sur
-// /connexion (par le proxy, puis par requireUser ici), et revient ici après.
+// Visiteur sans compte : l'accueil présente l'appli (VisitorHome) et met en
+// avant « Identifier un avion » (/photo marche sans compte), avec
+// « Créer un compte » et « Se connecter » en dessous.
 //
 // La session et le Hangar se lisent dans un seul bloc <Suspense> (cookies,
-// cacheComponents) : l'écran s'affiche tout de suite sans pseudo ni
-// compteurs, puis se complète. Si la lecture du Hangar échoue, l'accueil
-// reste utilisable, sans compteurs.
+// cacheComponents). Rien n'est affiché pendant cette lecture (très courte) :
+// on ne sait pas encore s'il faut l'accueil d'un compte ou d'un visiteur.
+// Si la lecture du Hangar échoue, l'accueil reste utilisable, sans compteurs.
 
 import { Suspense } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { connection } from 'next/server';
 import SkyBackground from '@/components/SkyBackground';
 import {
   CameraIcon, WarehouseIcon, SearchIcon, CalendarIcon, ChevronRightIcon, TrophyIcon, RadarIcon,
-  CircleUserIcon,
+  CircleUserIcon, PlaneIcon, AwardIcon,
 } from '@/components/icons';
 import HangarTile from '@/components/HangarTile';
-import { getMyProfile, requireUser } from '@/lib/auth';
+import { getCurrentUser, getMyProfile } from '@/lib/auth';
 import { getMyCaptures, signPhotoUrls } from '@/lib/captures';
 import { createClient } from '@/lib/supabase/server';
 import { pointsForRarity } from '@/lib/points';
@@ -41,10 +43,11 @@ const numberFr = new Intl.NumberFormat('fr-FR');
  *     du catalogue. Mêmes règles que le Hangar et get_leaderboard : seuls
  *     les avions vus en vrai et encore visibles dans le catalogue comptent.
  * `seen` vaut null si le Hangar n'a pas pu être lu : l'accueil reste
- * utilisable, sans compteurs.
+ * utilisable, sans compteurs. Visiteur sans compte : { visitor: true }.
  */
 async function getHomeData() {
-  const user = await requireUser('/');
+  const user = await getCurrentUser();
+  if (!user) return { visitor: true };
   const profile = await getMyProfile(user.id).catch(() => null);
 
   try {
@@ -91,8 +94,8 @@ export default function Home() {
     <main className="relative mx-auto flex w-full max-w-md flex-1 flex-col px-6 pt-3 pb-8 lg:max-w-3xl lg:pt-8">
       <SkyBackground />
 
-      {/* Pendant la lecture des données : l'écran sans pseudo ni compteurs */}
-      <Suspense fallback={<HomeView />}>
+      {/* Pendant la lecture de la session : rien (compte ou visiteur ?) */}
+      <Suspense fallback={null}>
         <HomeContent />
       </Suspense>
     </main>
@@ -109,7 +112,8 @@ async function HomeContent() {
   // Prefetching ») et bute sur la vérification du jeton de session, qui lit
   // l'heure (erreur « blocking-prerender-current-time »).
   await connection();
-  const { pseudo, seen } = await getHomeData();
+  const { visitor, pseudo, seen } = await getHomeData();
+  if (visitor) return <VisitorHome />;
   if (!seen) return <HomeView pseudo={pseudo} />;
 
   const recent = seen.slice(0, RECENT_COUNT);
@@ -203,6 +207,89 @@ function HomeView({ pseudo = null, points = null, hangarText = 'Ta collection d�
 
       {recent && <RecentCaptures recent={recent} />}
     </>
+  );
+}
+
+/**
+ * Accueil d'un visiteur sans compte : ce qu'est l'appli, « Identifier un
+ * avion » en action principale (sans compte), puis créer un compte ou se
+ * connecter, et les écrans ouverts à tous (recherche, calendrier).
+ */
+function VisitorHome() {
+  return (
+    <>
+      <header className="flex flex-col gap-4 pb-6">
+        <span className="flex items-center gap-2.5 lg:hidden">
+          <Image src="/logo-flight-hunter.png" alt="" width={55} height={30} />
+          <span className="font-display text-[22px] font-bold text-ink uppercase">Flight Hunter</span>
+        </span>
+        <div className="flex flex-col gap-2">
+          <h1 className="typo-title-lg text-ink">Quel est cet avion ?</h1>
+          <p className="typo-body text-ink-muted">
+            Prends un avion en photo : Flight Hunter le reconnaît et te montre sa fiche. Avec un compte,
+            chaque avion vu en vrai rejoint ton Hangar et te rapporte des points et des badges.
+          </p>
+        </div>
+      </header>
+
+      {/* Action principale : sans compte */}
+      <Link
+        href="/photo"
+        className="flex items-center gap-3.5 rounded-lg bg-brand-blue px-[18px] py-[22px]
+                   text-on-brand active:bg-brand-blue-strong"
+      >
+        <span className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-md bg-brand-blue-strong">
+          <CameraIcon className="h-[26px] w-[26px]" />
+        </span>
+        <span className="flex flex-1 flex-col gap-0.5">
+          <span className="text-xl font-bold">Identifier un avion</span>
+          <span className="typo-body-sm opacity-90">Sans compte : prends-le en photo ou importe la tienne</span>
+        </span>
+        <ChevronRightIcon className="h-5 w-5" />
+      </Link>
+
+      <section aria-labelledby="comment-ca-marche" className="flex flex-col gap-3 pt-6">
+        <h2 id="comment-ca-marche" className="typo-title-md text-ink">Comment ça marche</h2>
+        <ol className="flex flex-col gap-3 lg:grid lg:grid-cols-3">
+          <Step number={1} Icon={CameraIcon} title="Photographie" text="Au meeting, au bord des pistes ou dans le ciel." />
+          <Step number={2} Icon={PlaneIcon}  title="Découvre sa fiche" text="Son nom, son histoire et ses caractéristiques." />
+          <Step number={3} Icon={AwardIcon}  title="Collectionne" text="Avec un compte : ton Hangar, des points et des badges, de Bronze à Légendaire." />
+        </ol>
+      </section>
+
+      <div className="flex flex-col items-center gap-1 pt-6">
+        <Link
+          href="/inscription?suivant=%2F"
+          className="typo-label flex h-13.5 w-full items-center justify-center rounded-md border-[1.5px] border-line
+                     bg-surface-raised px-5 text-ink active:bg-brand-blue-soft"
+        >
+          Créer un compte
+        </Link>
+        <Link href="/connexion?suivant=%2F" className="flex min-h-11 items-center justify-center text-sm font-semibold text-brand-blue">
+          J’ai déjà un compte
+        </Link>
+      </div>
+
+      <nav aria-label="Ouvert à tous" className="flex flex-col gap-3 pt-4 lg:grid lg:grid-cols-2">
+        <ActionCard href="/recherche"  Icon={SearchIcon}   title="Rechercher par type"  text="Fiches, constructeurs, caractéristiques" />
+        <ActionCard href="/calendrier" Icon={CalendarIcon} title="Calendrier des shows" text="Meetings et shows aériens à venir" />
+      </nav>
+    </>
+  );
+}
+
+function Step({ number, Icon, title, text }) {
+  return (
+    <li className="flex items-start gap-3.5 rounded-lg border border-line bg-surface-raised p-4">
+      <span className="flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-md bg-brand-blue-soft text-brand-blue">
+        <Icon className="h-[22px] w-[22px]" />
+      </span>
+      <span className="flex flex-col gap-0.5">
+        <span className="typo-data text-ink-muted">Étape {number}</span>
+        <span className="text-[17px] font-bold text-ink">{title}</span>
+        <span className="typo-body-sm text-ink-muted">{text}</span>
+      </span>
+    </li>
   );
 }
 
