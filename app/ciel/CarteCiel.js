@@ -20,10 +20,19 @@
  *   selectedHex {string|null}   avion sélectionné
  *   onSelect    {function}      appelée avec le hex de l'avion touché
  *   label       {function}      nom à afficher pour un avion (bulle d'aide)
+ *
+ * Retour arrière : Next 16 ne démonte pas une page quand on la quitte, il la
+ * cache (composant <Activity> de React) et la réaffiche au retour. React
+ * nettoie alors les effets, et react-leaflet détruit la carte, mais garde
+ * le même <div> : au retour, Leaflet refusait de s'y réinstaller (« Map
+ * container is being reused by another instance ») et la page plantait.
+ * Correction : chaque fois que la page est cachée, la carte change de clé
+ * (key) : React remplace l'ancien <div> par un neuf, et la carte Leaflet
+ * n'y est créée qu'au retour sur la page.
  */
 
 import 'leaflet/dist/leaflet.css';
-import { useEffect } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import L from 'leaflet';
 import { Circle, CircleMarker, MapContainer, Marker, TileLayer, useMap } from 'react-leaflet';
 
@@ -80,8 +89,15 @@ function AttributionPrefix() {
 }
 
 export default function CarteCiel({ center, radiusKm, aircraft, selectedHex, onSelect, label }) {
+  // Numéro de la carte, augmenté chaque fois que la page est cachée (voir le
+  // commentaire du haut). useLayoutEffect : le nettoyage a lieu juste avant
+  // que la page soit cachée.
+  const [mapKey, setMapKey] = useState(0);
+  useLayoutEffect(() => () => setMapKey(key => key + 1), []);
+
   return (
     <MapContainer
+      key={mapKey}
       center={[center.lat, center.lon]}
       zoom={9}
       className="h-full w-full"
