@@ -18,6 +18,7 @@
 
 import { Suspense } from 'react';
 import Link from 'next/link';
+import Avatar from '@/components/Avatar';
 import { connection } from 'next/server';
 import SkyBackground from '@/components/SkyBackground';
 import BackButton from '@/components/BackButton';
@@ -211,6 +212,7 @@ function Podium({ rows, myName }) {
               {row.rank}
               <span className="sr-only">{row.rank === 1 ? 'er' : 'e'}</span>
             </span>
+            <Avatar avatar={row.avatar} username={row.username} size={40} />
             <span className="typo-item-title w-full truncate text-ink">{row.username}</span>
             {mine && <span className="typo-data text-brand-blue-strong">Toi</span>}
             <span className="font-mono text-sm font-bold text-reward-text">{pointsText(row.score)}</span>
@@ -237,6 +239,7 @@ function RankList({ rows, myName }) {
                         ${mine ? 'border-brand-blue bg-brand-blue-soft' : 'border-line bg-surface-raised'}`}
           >
             <span className="w-9 shrink-0 font-mono text-sm font-bold text-ink-muted">{ordinal(row.rank)}</span>
+            <Avatar avatar={row.avatar} username={row.username} size={40} />
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="typo-item-title truncate text-ink">
                 {row.username}
