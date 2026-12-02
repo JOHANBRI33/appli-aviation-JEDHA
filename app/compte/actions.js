@@ -114,8 +114,8 @@ export async function updateAvatar(avatarId) {
     return { ok: false, error: 'Impossible d’enregistrer ton avatar pour le moment. Réessaie plus tard.' }
   }
 
-  // Mon compte et le classement affichent le nouvel avatar
-  revalidatePath('/compte')
-  revalidatePath('/classement')
+  // Partout : rond « Mon compte » de la barre du haut (layout), Mon compte,
+  // classement, accueil
+  revalidatePath('/', 'layout')
   return { ok: true }
 }

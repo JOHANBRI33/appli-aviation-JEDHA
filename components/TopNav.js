@@ -9,14 +9,15 @@
  *
  * Logo et nom de l'appli · Accueil · Hangar · Ciel · Recherche · Calendrier · Classement ·
  * bouton « Importer » (pour les photos d'un appareil photo) ·
- * icône « Mon compte ».
+ * rond « Mon compte » (photo, avatar ou initiale de l'utilisateur, icône pour
+ * un visiteur : components/AccountBadge.js, reçu tout fait de app/layout.js).
  * Placée une seule fois dans app/layout.js, avant le contenu de la page.
  */
 
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { CameraIcon, CircleUserIcon } from '@/components/icons';
+import { CameraIcon } from '@/components/icons';
 
 // Libellés courts : la barre doit tenir sur une ligne dès 1024 px.
 // « Ciel » à côté de « Hangar » : les deux écrans du repérage.
@@ -36,7 +37,7 @@ function isActive(pathname, href) {
   return href === '/' ? pathname === '/' : pathname.startsWith(href);
 }
 
-export default function TopNav() {
+export default function TopNav({ account }) {
   const pathname = usePathname();
   if (HIDDEN_ON.some(prefix => pathname.startsWith(prefix))) return null;
 
@@ -80,9 +81,9 @@ export default function TopNav() {
           title="Mon compte"
           aria-current={pathname.startsWith('/compte') ? 'page' : undefined}
           className={`-ml-4 flex h-11 w-11 items-center justify-center rounded-full hover:bg-brand-blue-soft
-                      ${pathname.startsWith('/compte') ? 'text-brand-blue' : 'text-brand-navy'}`}
+                      ${pathname.startsWith('/compte') ? 'text-brand-blue ring-2 ring-brand-blue' : 'text-brand-navy'}`}
         >
-          <CircleUserIcon className="h-7 w-7" />
+          {account}
         </Link>
       </div>
     </header>

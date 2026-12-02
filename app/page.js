@@ -2,7 +2,7 @@
 //
 // Maquette : écran « 02 · Accueil » du Figma « Écrans MVP ».
 //   1. en-tête : « Bonjour <pseudo> », la pastille de points et le bouton
-//      rond « Mon compte » (déconnexion, mot de passe)
+//      rond « Mon compte » (photo, avatar ou initiale : components/Avatar.js)
 //   2. les 4 entrées de l'appli sous forme de cartes. Scanner est la seule
 //      en bleu, c'est l'action principale. Sous « Mon Hangar », les vrais
 //      compteurs (« 12 avions · 3 badges »)
@@ -29,6 +29,7 @@ import {
 } from '@/components/icons';
 import HangarTile from '@/components/HangarTile';
 import { getCurrentUser, getMyProfile } from '@/lib/auth';
+import Avatar from '@/components/Avatar';
 import { getMyCaptures, signPhotoUrls } from '@/lib/captures';
 import { createClient } from '@/lib/supabase/server';
 import { pointsForRarity } from '@/lib/points';
@@ -60,10 +61,10 @@ async function getHomeData() {
       .map(capture => ({ capture, aircraft: aircraftById.get(capture.aircraft_id) }))
       .filter(item => item.aircraft?.visible);
 
-    return { pseudo: profile?.username ?? null, seen };
+    return { pseudo: profile?.username ?? null, avatar: profile?.avatar ?? null, seen };
   } catch (error) {
     console.error(error);
-    return { pseudo: profile?.username ?? null, seen: null };
+    return { pseudo: profile?.username ?? null, avatar: profile?.avatar ?? null, seen: null };
   }
 }
 
@@ -112,9 +113,9 @@ async function HomeContent() {
   // Prefetching ») et bute sur la vérification du jeton de session, qui lit
   // l'heure (erreur « blocking-prerender-current-time »).
   await connection();
-  const { visitor, pseudo, seen } = await getHomeData();
+  const { visitor, pseudo, avatar, seen } = await getHomeData();
   if (visitor) return <VisitorHome />;
-  if (!seen) return <HomeView pseudo={pseudo} />;
+  if (!seen) return <HomeView pseudo={pseudo} avatar={avatar} />;
 
   const recent = seen.slice(0, RECENT_COUNT);
   // Adresses temporaires des photos de l'utilisateur, en un seul appel
@@ -123,6 +124,7 @@ async function HomeContent() {
   return (
     <HomeView
       pseudo={pseudo}
+      avatar={avatar}
       points={totalPoints(seen)}
       hangarText={hangarSummary(seen)}
       recent={recent.map(({ capture, aircraft }) => ({
@@ -146,7 +148,7 @@ function hangarSummary(seen) {
  * L'écran d'accueil. Sans données (pendant le chargement, ou si le Hangar
  * est illisible) : pas de pseudo, pas de points, pas de derniers ajouts.
  */
-function HomeView({ pseudo = null, points = null, hangarText = 'Ta collection d’avions', recent = null }) {
+function HomeView({ pseudo = null, avatar = null, points = null, hangarText = 'Ta collection d’avions', recent = null }) {
   return (
     <>
       {/* En-tête : pseudo et pastille de points */}
@@ -175,7 +177,9 @@ function HomeView({ pseudo = null, points = null, hangarText = 'Ta collection d�
             className="-mr-2 flex h-11 w-11 items-center justify-center rounded-full text-brand-navy
                        active:bg-brand-blue-soft lg:hidden"
           >
-            <CircleUserIcon className="h-7 w-7" />
+            {pseudo
+              ? <Avatar avatar={avatar} username={pseudo} size={36} />
+              : <CircleUserIcon className="h-7 w-7" />}
           </Link>
         </div>
       </header>
