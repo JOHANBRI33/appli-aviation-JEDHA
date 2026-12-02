@@ -16,7 +16,9 @@
  *   aircraft_icao_types) ou null ; match = 'family' si la fiche est celle
  *   d'un avion de la même famille (A319 → Airbus A320).
  *   now = heure des données d'adsb.lol (ms), pour « Mis à jour il y a X s ».
- * Erreurs : { error } avec 400, 401, 429 (+ retryAfter en secondes), 502, 504.
+ * Erreurs : { error } avec 400, 401 (pas connecté), 429 (+ retryAfter en
+ *   secondes), 502 (accès à adsb.lol refusé ou bloqué, ou panne : le message
+ *   dit lequel), 504 (adsb.lol ne répond pas).
  */
 
 import { NextResponse } from 'next/server';
