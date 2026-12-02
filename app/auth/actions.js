@@ -13,7 +13,7 @@
 import { cookies, headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
-import { safeNextPath, RESET_COOKIE } from '@/lib/redirection'
+import { safeNextPath, NEXT_COOKIE, RESET_COOKIE } from '@/lib/redirection'
 
 // Mêmes règles que la base (supabase/migrations/003_users.sql) : on vérifie
 // ici d'abord pour donner un message clair avant d'appeler Supabase.
@@ -111,6 +111,12 @@ export async function signUp(previousState, formData) {
   // 4b. Confirmation activée : on lui demande d'ouvrir son mail.
   //     (Si l'email avait déjà un compte, Supabase répond pareil, sans le
   //     dire : on ne révèle pas quelles adresses sont inscrites.)
+  //     Le lien du mail ne dit pas où revenir : app/auth/confirm le lira
+  //     dans ce cookie (chemin interne seulement, voir lib/redirection.js).
+  ;(await cookies()).set(NEXT_COOKIE, next, {
+    httpOnly: true, sameSite: 'lax', path: '/', maxAge: 24 * 60 * 60, // 24 h, comme le lien
+    secure: process.env.NODE_ENV === 'production', // http://localhost en développement
+  })
   return { sent: true, values }
 }
 
