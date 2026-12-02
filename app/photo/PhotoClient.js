@@ -13,20 +13,28 @@
  *                  - sinon, ou avion inconnu → écran 04 « On n'est pas sûrs… »
  *                    avec les 3 suggestions de Gemini
  *   4. 'error'   : message d'erreur et bouton pour réessayer
+ *   5. 'quota'   : un visiteur a atteint la limite d'analyses (lib/quota.js)
+ *                  → « Crée un compte pour continuer à identifier des avions »
  *
- *   5. 'resume-failed' : retour de la connexion sans résultat gardé
- *                  (sessionStorage indisponible) → « Reprenez la photo »
+ *   6. 'resume-failed' : retour de l'inscription ou de la connexion sans
+ *                  résultat gardé (localStorage indisponible, autre
+ *                  navigateur, plus de 24 h) → « Reprends la photo »
  *
- * Sur l'écran du résultat, « Ajouter à mon Hangar » envoie la photo et crée
- * la capture (lib/enregistrer-capture.js), puis affiche les points gagnés.
+ * Sur l'écran du résultat :
+ *   - compte : « Ajouter à mon Hangar » envoie la photo et crée la capture
+ *     (lib/enregistrer-capture.js), puis affiche les points gagnés ;
+ *   - visiteur : « Crée ton compte pour garder cet avion » (ou « J'ai déjà un
+ *     compte ») garde le résultat (reprise.js), puis, au retour, l'avion est
+ *     ajouté au Hangar sans rien retoucher.
  * Seul un avion qui a un identifiant du catalogue peut rejoindre le Hangar.
  *
  * Props :
- *   resume  {boolean}  true au retour de /connexion (?reprise=1) : on
- *                      réaffiche le résultat gardé (app/photo/reprise.js)
+ *   resume   {boolean}  true au retour de /inscription ou /connexion
+ *                       (?reprise=1) : on réaffiche le résultat gardé
+ *   loggedIn {boolean}  false pour un visiteur sans compte
  */
 
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useEffectEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import imageCompression from 'browser-image-compression';
@@ -38,7 +46,11 @@ import { MapPinIcon } from '@/components/icons';
 import { pointsForRarity } from '@/lib/points';
 import { loginUrl } from '@/lib/redirection';
 import { newAttemptId, saveSeenCapture } from '@/lib/enregistrer-capture';
-import { savePending, takePending } from './reprise';
+import { dropExpiredPending, savePending, takePending } from './reprise';
+
+// Retour sur /photo après l'inscription ou la connexion d'un visiteur
+const RESUME_PATH = '/photo?reprise=1';
+const SIGN_UP_TO_KEEP = `/inscription?suivant=${encodeURIComponent(RESUME_PATH)}`;
 
 // En dessous de ce seuil, on demande à l'utilisateur de choisir parmi les suggestions
 const CONFIDENCE_THRESHOLD = 0.7;
@@ -183,8 +195,8 @@ const ChevronLeftIcon = (props) => (
 
 // ─── Écran principal ─────────────────────────────────────────────────────────
 
-export default function PhotoClient({ resume = false }) {
-  // 'idle' | 'loading' | 'result' | 'error' | 'resuming' | 'resume-failed'
+export default function PhotoClient({ resume = false, loggedIn = false }) {
+  // 'idle' | 'loading' | 'result' | 'error' | 'quota' | 'resuming' | 'resume-failed'
   const [step, setStep]         = useState(resume ? 'resuming' : 'idle');
   const [preview, setPreview]   = useState(null);   // URL blob de la photo de l'utilisateur
   const [photo, setPhoto]       = useState(null);   // photo réduite (JPEG), envoyée au Hangar
@@ -195,6 +207,8 @@ export default function PhotoClient({ resume = false }) {
   const [chosenId, setChosenId] = useState(null);   // avion choisi parmi les suggestions
   const [showSuggestions, setShowSuggestions] = useState(false); // « Ce n'est pas lui ? »
   const [error, setError]       = useState(null);
+  const [canRetry, setCanRetry] = useState(true);   // false : réessayer ne servirait à rien (limite)
+  const [autoSave, setAutoSave] = useState(false);  // retour d'un visiteur : ajout sans retoucher
 
   // Deux champs fichier : l'un ouvre l'appareil photo, l'autre la galerie
   const cameraInputRef  = useRef(null);
@@ -202,7 +216,13 @@ export default function PhotoClient({ resume = false }) {
   // Permet d'annuler l'envoi en cours (bouton « Annuler » de l'analyse)
   const abortRef = useRef(null);
 
-  // Retour de /connexion : on réaffiche le résultat gardé, sans nouvelle analyse
+  // Photo gardée par un visiteur qui n'est jamais revenu : effacée après 24 h
+  useEffect(() => {
+    if (!resume) dropExpiredPending();
+  }, [resume]);
+
+  // Retour de /inscription ou /connexion : on réaffiche le résultat gardé,
+  // sans nouvelle analyse
   useEffect(() => {
     if (!resume) return;
     let cancelled = false;
@@ -221,6 +241,7 @@ export default function PhotoClient({ resume = false }) {
       setResult(pending.result);
       if (pending.chosenByUser) setChosenId(pending.aircraftId);
       setInitialPlace(pending.place ?? '');
+      setAutoSave(pending.autoSave);
       setStep('result');
     })();
     return () => { cancelled = true; };
@@ -228,6 +249,8 @@ export default function PhotoClient({ resume = false }) {
 
   async function analyse(file) {
     setError(null);
+    setCanRetry(true);
+    setAutoSave(false);
     setResult(null);
     setChosenId(null);
     setShowSuggestions(false);
@@ -307,6 +330,13 @@ export default function PhotoClient({ resume = false }) {
       // HTML (photo trop lourde refusée par l'hébergeur, panne…), pas en JSON
       const data = await readJson(response);
       if (controller.signal.aborted && !timedOut) return;
+
+      // Limite d'analyses atteinte (lib/quota.js)
+      if (data?.code === 'quota-visiteur') {
+        setStep('quota');
+        return;
+      }
+      if (data?.code === 'quota-compte') setCanRetry(false);
 
       if (!response.ok || !data) {
         setError(data?.error ?? `L’analyse a échoué (erreur ${response.status}). Réessaie dans un instant.`);
@@ -395,10 +425,12 @@ export default function PhotoClient({ resume = false }) {
 
       {step === 'resume-failed' && <ResumeFailedView onRestart={restart} />}
 
+      {step === 'quota' && <QuotaView />}
+
       {step === 'error' && (
         <ErrorView
           message={error}
-          onRetry={photo || (lastFile && photoType(lastFile)) ? retry : null}
+          onRetry={canRetry && (photo || (lastFile && photoType(lastFile))) ? retry : null}
           onRestart={restart}
         />
       )}
@@ -414,6 +446,8 @@ export default function PhotoClient({ resume = false }) {
             result={result}
             aircraftId={shownId}
             chosenByUser={!!chosenId}
+            loggedIn={loggedIn}
+            autoSave={autoSave}
             onShowSuggestions={() => { setChosenId(null); setShowSuggestions(true); }}
             onRestart={restart}
             onScanAgain={scanAgain}
@@ -556,11 +590,12 @@ function LoadingView({ preview, onCancel }) {
 
 function AircraftResult({
   preview, photo, attemptId, initialPlace, result, aircraftId, chosenByUser,
-  onShowSuggestions, onRestart, onScanAgain,
+  loggedIn, autoSave, onShowSuggestions, onRestart, onScanAgain,
 }) {
   const router = useRouter();
-  // 'idle' | 'saving' | 'added' | 'already-seen'
-  const [saveStep, setSaveStep]   = useState('idle');
+  // 'idle' | 'saving' | 'leaving' | 'added' | 'already-seen'
+  // Retour d'un visiteur (autoSave) : l'ajout commence tout de suite
+  const [saveStep, setSaveStep]   = useState(autoSave ? 'saving' : 'idle');
   const [saveError, setSaveError] = useState(null);
   // Lieu prérempli : celui saisi avant une reconnexion, sinon le dernier lieu
   // utilisé (souvent le même meeting). Ce composant ne s'affiche qu'après
@@ -576,10 +611,14 @@ function AircraftResult({
   const inCatalogue = Boolean(fiche) && !/^Q\d+$/.test(fiche.id);
   const points = pointsForRarity(fiche?.rarity);
 
-  async function addToHangar() {
+  function addToHangar() {
     setSaveError(null);
     setSaveStep('saving');
+    save();
+  }
 
+  /** Envoie la capture ; ne change l'écran qu'une fois la réponse reçue. */
+  async function save() {
     const saved = await saveSeenCapture({
       aircraftId,
       photo,
@@ -591,9 +630,9 @@ function AircraftResult({
 
     if (saved.status === 'logged-out') {
       // Session expirée : on garde le résultat le temps de se reconnecter.
-      // Si sessionStorage refuse, le retour affichera « Reprenez la photo ».
-      await savePending({ result, aircraftId, chosenByUser, place, photo, attemptId });
-      router.push(loginUrl('/photo?reprise=1'));
+      // Si localStorage refuse, le retour affichera « Reprends la photo ».
+      await savePending({ result, aircraftId, chosenByUser, place, photo, attemptId, autoSave });
+      router.push(loginUrl(RESUME_PATH));
       return;
     }
     if (saved.status === 'error') {
@@ -604,6 +643,27 @@ function AircraftResult({
     }
     writeLastPlace(place.trim());
     setSaveStep(saved.status); // 'added' ou 'already-seen'
+  }
+
+  // Retour d'un visiteur après l'inscription ou la connexion : ajout
+  // automatique, une seule fois (la ref évite un double envoi en
+  // développement, où React lance les effets deux fois).
+  const autoSaveStarted = useRef(false);
+  const startAutoSave = useEffectEvent(() => save());
+  useEffect(() => {
+    if (!autoSave || autoSaveStarted.current) return;
+    autoSaveStarted.current = true;
+    startAutoSave();
+  }, [autoSave]);
+
+  /**
+   * Visiteur : garde le résultat, puis l'envoie s'inscrire ou se connecter.
+   * Si localStorage refuse, le retour affichera « Reprends la photo ».
+   */
+  async function keepForLater(target) {
+    setSaveStep('leaving');
+    await savePending({ result, aircraftId, chosenByUser, place, photo, attemptId, autoSave: true });
+    router.push(target);
   }
 
   if (saveStep === 'added' || saveStep === 'already-seen') {
@@ -688,7 +748,27 @@ function AircraftResult({
       {/* Action principale collée en bas de l'écran, à portée de pouce,
           même quand la description est longue */}
       <div className="sticky bottom-0 flex flex-col gap-2.5 border-t border-line bg-surface px-6 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
-        {canAdd ? (
+        {canAdd && !loggedIn && !autoSave ? (
+          // Visiteur : l'avion rejoindra son Hangar une fois le compte créé
+          <>
+            <button
+              type="button"
+              onClick={() => keepForLater(SIGN_UP_TO_KEEP)}
+              disabled={saveStep === 'leaving'}
+              className={`${PRIMARY_BUTTON} disabled:opacity-60`}
+            >
+              Crée ton compte pour garder cet avion
+            </button>
+            <button
+              type="button"
+              onClick={() => keepForLater(loginUrl(RESUME_PATH))}
+              disabled={saveStep === 'leaving'}
+              className={`${TEXT_LINK} disabled:opacity-60`}
+            >
+              J’ai déjà un compte
+            </button>
+          </>
+        ) : canAdd ? (
           <>
             {saveError && (
               <p role="alert" className="typo-body-sm flex items-center gap-2 text-danger">
@@ -774,14 +854,41 @@ function ResumeFailedView({ onRestart }) {
       <BackButton />
       <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center" role="alert">
         <CameraIcon className="h-10 w-10 text-brand-blue" />
-        <h1 className="typo-title-md text-ink">Reprenez la photo</h1>
+        <h1 className="typo-title-md text-ink">Reprends la photo</h1>
         <p className="typo-body text-ink-muted">
-          Ta session avait expiré et ta photo n’a pas pu être gardée pendant la connexion.
+          Ta photo n’a pas pu être gardée pendant la connexion (autre navigateur, ou plus de 24 h).
+          Reprends-la pour l’ajouter à ton Hangar.
         </p>
       </div>
       <button type="button" onClick={onRestart} className={PRIMARY_BUTTON}>
         Reprendre la photo
       </button>
+    </div>
+  );
+}
+
+// ─── Visiteur : limite d'analyses atteinte ───────────────────────────────────
+
+function QuotaView() {
+  return (
+    <div className="flex flex-1 flex-col px-6 pt-3 pb-8">
+      <BackButton />
+      <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center" role="alert">
+        <CameraIcon className="h-10 w-10 text-brand-blue" />
+        <h1 className="typo-title-md text-ink">Crée un compte pour continuer à identifier des avions</h1>
+        <p className="typo-body text-ink-muted">
+          Sans compte, le nombre d’analyses est limité. Le compte est gratuit, et chaque avion vu en
+          vrai rejoint ton Hangar avec ses points et son badge.
+        </p>
+      </div>
+      <div className="flex flex-col items-center gap-3.5">
+        <Link href={`/inscription?suivant=${encodeURIComponent('/photo')}`} className={PRIMARY_BUTTON}>
+          Créer un compte
+        </Link>
+        <Link href={loginUrl('/photo')} className={TEXT_LINK}>
+          J’ai déjà un compte
+        </Link>
+      </div>
     </div>
   );
 }
