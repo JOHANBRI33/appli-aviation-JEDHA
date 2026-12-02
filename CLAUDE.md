@@ -5,6 +5,8 @@
 Application web mobile (PWA) pour passionnés d'aviation.
 Boucle du MVP : l'utilisateur photographie un avion → une IA de vision identifie son type → la fiche s'affiche → l'avion s'ajoute à « Mon Hangar » → l'utilisateur gagne des points et le badge de la rareté de l'avion (Bronze, Argent, Or, Platine, Légendaire).
 
+On peut jouer sans compte (décision du 02/12/2026) : photo, reconnaissance et fiche complète sont ouvertes à tous, avec une limite d'analyses. Le Hangar, la carte à collectionner, le classement, « Mon compte » et « Le ciel autour de moi » restent réservés aux comptes.
+
 Projet de formation : 3 personnes, MVP livré en 6 semaines, environ 180 h au total.
 Priorité absolue : une boucle simple qui marche de bout en bout, plutôt que beaucoup de fonctionnalités.
 
@@ -32,10 +34,10 @@ Priorité absolue : une boucle simple qui marche de bout en bout, plutôt que be
 ## Structure des dossiers
 
 - `app/` : pages et routes
-  - `app/page.js` : accueil
+  - `app/page.js` : accueil ; sans compte, présentation de l'appli (« Identifier un avion » en action principale, puis « Créer un compte » et « J'ai déjà un compte », recherche et calendrier)
   - `app/labo/` : page de test de reconnaissance (dev uniquement)
   - `app/avions/[id]/` : fiche d'un avion ; en bas, « Ajouter à ma collection », ou la prise de vue de l'utilisateur si on vient du Hangar (`?depuis=hangar`)
-  - `app/photo/` : prise de photo, résultat et « Ajouter à mon Hangar » (connexion obligatoire) ; `reprise.js` garde le résultat dans sessionStorage si la session expire avant l'ajout
+  - `app/photo/` : prise de photo et résultat, ouverts à tous. Compte : « Ajouter à mon Hangar ». Visiteur : « Crée ton compte pour garder cet avion » et « J'ai déjà un compte » ; limite atteinte : « Crée un compte pour continuer à identifier des avions ». `reprise.js` garde le résultat et la photo dans localStorage (24 h au plus, effacés dès la relecture, chaque accès protégé) pendant l'inscription ou la connexion, ou si la session expire ; au retour (`/photo?reprise=1`), l'avion d'un visiteur est ajouté au Hangar tout seul ; sinon « Reprends la photo »
   - `app/compte/` : « Mon compte » (connexion obligatoire) : pseudo, email, « Changer mon mot de passe » (`/nouveau-mot-de-passe`), « Se déconnecter » et « Supprimer mon compte » (`app/compte/supprimer/` : on retape son pseudo ; Server Action `deleteAccount` dans `app/compte/actions.js` : photos effacées avec la session, puis compte supprimé avec la clé service_role, profil et Hangar en cascade) ; accès par le bouton rond à côté des points sur l'accueil, et l'icône à droite de la barre du haut sur ordinateur
   - `app/hangar/` : Hangar de l'utilisateur (vrais avions vus et collection, score, badges) ; `actions.js` : Server Actions « Retirer de mon Hangar » et « Ajouter à ma collection »
   - `app/connexion/`, `app/inscription/` : connexion et inscription (email, mot de passe, pseudo) ; `app/auth/actions.js` : Server Actions signUp, signIn, signOut ; `app/auth/confirm/` : lien de confirmation envoyé par email
@@ -45,7 +47,7 @@ Priorité absolue : une boucle simple qui marche de bout en bout, plutôt que be
   - `app/hangar/carte/[id]/` : carte à collectionner d'un avion vu en vrai (écrans 13 et 13b)
   - `app/classement/` : classement (connexion obligatoire) : appelle `get_leaderboard(100)` avec la session de l'utilisateur, podium des 3 premiers puis liste jusqu'au 20e, ligne de l'utilisateur surlignée (pseudo comparé sans tenir compte des majuscules) ; hors du top 20, encadré « Toi : 34e · 150 pts » (« pas encore classé » et invitation à scanner s'il n'a vu aucun avion). À égalité de score, même rang (1, 2, 2, 4) sans changer l'ordre de la fonction. Accès depuis l'accueil, le Hangar et la barre du haut (pas dans la barre du bas)
   - `app/ciel/` : « Le ciel autour de moi » (connexion obligatoire) : carte des avions en vol à environ 50 km. `CielClient.js` demande la position à l'ouverture (refusée → centrer sur Bordeaux-Mérignac), appelle `/api/ciel` toutes les 30 s quand l'écran est visible (pause sinon), affiche « Mis à jour il y a X s » et un message clair si adsb.lol ne répond pas ; `CarteCiel.js` : carte Leaflet (crédits OpenStreetMap et adsb.lol toujours visibles), avions orientés selon leur cap ; la carte change de `key` chaque fois que Next cache la page (retour arrière : Next 16 cache les pages quittées au lieu de les démonter, et Leaflet refuse de se réinstaller dans le même `<div>`) ; `error.js` : « La carte n'a pas pu s'afficher ». Accès depuis l'accueil et la barre du haut (pas dans la barre du bas)
-  - `app/api/identifier/` : route serveur de reconnaissance (Gemini, puis fiche du catalogue Supabase ou de Wikidata)
+  - `app/api/identifier/` : route serveur de reconnaissance (Gemini, puis fiche du catalogue Supabase ou de Wikidata), ouverte aux visiteurs avec une limite d'analyses (`lib/quota.js`) ; ajout automatique au catalogue réservé aux comptes
   - `app/api/ciel/` : `GET /api/ciel?lat=&lon=` (connexion obligatoire) : avions en vol autour du point (`lib/adsb.js`), chacun relié à sa fiche par son code OACI (`lib/codes-oaci.js`) ; renvoie aussi `now`, l'heure des données
   - `app/api/evenements/[id]/agenda/` : fichier .ics d'un événement relu et daté (`lib/agenda.js`), pour « Ajouter à mon agenda » ; 404 sans dates
   - `app/api/evenements/import/` : tâche automatique du Calendrier (chaque lundi, `vercel.json`) : ajoute les meetings repérés sur OpenAgenda dans `events` avec `verified = false` ; protégée par `CRON_SECRET`
@@ -58,10 +60,11 @@ Priorité absolue : une boucle simple qui marche de bout en bout, plutôt que be
 - `public/` : logo (`logo-flight-hunter.png`), icônes de l'appli (`icons/`) ; `sw.js` (service worker : page `hors-ligne.html` quand le téléphone n'a pas de réseau, rien d'autre en cache) ; `.well-known/assetlinks.json` (lien entre le site et l'appli Android `net.flighthunter.app` : empreinte de la clé de signature)
 - `components/ServiceWorkerRegister.js` : enregistre `public/sw.js` (production seulement), placé dans `app/layout.js`
 - `app/manifest.js` : manifeste de l'appli installable (nom, icônes, couleurs) ; base de l'appli Android : garder `id` et `start_url` à `/`
-- `proxy.js` (remplace `middleware.js` dans Next 16) : rafraîchit la session Supabase et renvoie vers `/connexion` les pages protégées (`/`, `/hangar`, `/classement`, `/ciel`, `/compte`)
+- `proxy.js` (remplace `middleware.js` dans Next 16) : rafraîchit la session Supabase et renvoie vers `/connexion` les pages réservées aux comptes (`/hangar`, `/classement`, `/ciel`, `/compte`)
 - `lib/supabase/` : clients Supabase (navigateur, serveur, `proxy.js` pour la session, et `admin.js` avec la clé service_role, serveur uniquement)
 - `lib/auth.js` : `getCurrentUser`, `requireUser`, `getMyProfile` (pseudo lu dans `profiles`), serveur uniquement
-- `lib/redirection.js` : paramètre `?suivant=` de la connexion, limité aux chemins internes
+- `lib/redirection.js` : paramètre `?suivant=` de la connexion, limité aux chemins internes (`safeNextPath`) ; cookie `NEXT_COOKIE` : page de retour après l'inscription, posé par `signUp` quand l'email doit être confirmé et relu par `/auth/confirm` (le lien du mail ne porte pas `suivant`), chemin interne seulement, vérifié à l'écriture et à la lecture
+- `lib/quota.js` : limite d'analyses de photos (quota Gemini) : 15 par heure et 50 par 24 h pour un visiteur (compté par adresse IP : tous les téléphones d'un même Wi-Fi la partagent), 30 et 100 pour un compte ; empreinte HMAC-SHA256 salée (`RATE_LIMIT_SALT`), fonction SQL `consume_identify_quota` appelée avec la clé service_role ; compteur injoignable : visiteur refusé, compte accepté
 - `lib/captures.js` : captures de l'utilisateur connecté et adresses signées de ses photos (serveur)
 - `lib/enregistrer-capture.js` : envoi de la photo et création de la capture depuis le navigateur, avec délais maximum et nouvel essai sans doublon
 - `app/error.js` : écran d'erreur en français de toute l'appli (« Cette page n'a pas pu s'afficher », « Réessayer », lien vers l'accueil), à la place de l'écran anglais de Next.js ; `components/ErrorScreen.js` : l'écran partagé avec `app/ciel/error.js`
@@ -85,6 +88,7 @@ Priorité absolue : une boucle simple qui marche de bout en bout, plutôt que be
   - `005_events.sql` : table `events` du Calendrier, RLS, et les 7 événements de départ (déjà relus)
   - `006_aircraft_icao_types.sql` : table `aircraft_icao_types` (code OACI → avion), lecture publique
   - `007_icao_types_match.sql` : colonnes `match_kind` (`exact` / `family`) et `type_name` (vrai type, ex. « Airbus A319 »)
+  - `008_identify_quota.sql` : table `identify_usage` et fonction `consume_identify_quota` (limite d'analyses), à exécuter dans Supabase
 - `supabase/seed/` : données initiales
   - `aircraft.sql` : 330 appareils (200 avions, 130 hélicoptères) générés par `npm run import:catalogue` (à exécuter après la migration 002)
   - `icao_types.sql` : 173 codes OACI reliés au catalogue (à exécuter après 006 et 007, relu par le PO) ; A319 → fiche A320 marqué « famille »
@@ -178,6 +182,18 @@ RLS : lecture publique, aucune écriture pour anon / authenticated.
 - Droits par colonne : un `select('*')` sur `profiles` échoue, il faut nommer les colonnes (`id, username`).
 - Storage : bucket privé `captures` (5 Mo, JPEG / PNG / WebP), chaque utilisateur ne lit, n'envoie et ne supprime que dans son dossier `<user_id>/`. Pas de politique UPDATE : une photo n'est jamais remplacée (pas d'upsert). Photos affichées par des adresses signées valables 1 h.
 
+### Table `identify_usage` (migration 008, à exécuter dans Supabase)
+
+Une ligne par analyse de photo, pour la limite d'analyses (`lib/quota.js`).
+
+| Colonne | Type | Notes |
+|---|---|---|
+| `key_hash` | text | empreinte HMAC-SHA256 salée (64 caractères hexadécimaux) de l'adresse IP d'un visiteur ou de l'identifiant d'un compte ; jamais en clair |
+| `created_at` | timestamptz | heure de l'analyse ; ligne effacée après 24 h |
+
+- Fonction `consume_identify_quota(p_key_hash, p_hour_limit, p_day_limit)` : efface les lignes de plus de 24 h, compte la dernière heure et les dernières 24 h, ajoute une ligne si la limite le permet, en une seule opération (verrou par empreinte) ; renvoie `{ allowed }` ou `{ allowed: false, retry_after_s }`.
+- RLS activée sans politique, fonction exécutable par service_role seulement : ni anon ni authenticated ne lisent, n'écrivent ou n'appellent.
+
 ### Table `events` ✅ créée (`supabase/migrations/005_events.sql`)
 
 Les meetings et salons de l'écran Calendrier. Deux sources (décision d'équipe du 01/12/2026) :
@@ -230,23 +246,30 @@ La référence est la charte « Flight Hunter » et le Figma « Appli aviation �
 - Fond ciel : `<SkyBackground />` sur les écrans principaux (pas sur les fiches avion ni l'écran d'analyse).
 - Icônes : Lucide (SVG copiés depuis lucide.dev, sans ajouter le paquet `lucide-react` sans accord de l'équipe), trait de 2 px. Cibles tactiles de 44 px minimum. Pas d'emoji dans l'interface.
 
+## Données personnelles
+
+- Position de l'utilisateur (`/ciel`) : jamais enregistrée (voir les règles plus bas).
+- `identify_usage` : empreinte HMAC-SHA256 salée (secret `RATE_LIMIT_SALT`) de l'adresse IP d'un visiteur ou de l'identifiant d'un compte, avec l'heure de l'analyse ; effacée après 24 h. Aucune adresse IP en clair, ni en base ni dans les journaux.
+- Photo d'un visiteur qui crée son compte : gardée seulement dans son navigateur (localStorage), 24 h au plus, effacée dès qu'elle est relue ; elle ne part sur nos serveurs qu'au moment de l'ajout au Hangar.
+
 ## Règles importantes
 
 - Aucune clé dans le code. Les secrets sont dans `.env.local`, jamais commité :
   - `NEXT_PUBLIC_SUPABASE_URL` et `NEXT_PUBLIC_SUPABASE_ANON_KEY` (publiques)
-  - `SUPABASE_SERVICE_ROLE_KEY` (serveur uniquement : ajout automatique d'avions au catalogue, import du Calendrier et suppression de compte, à déclarer aussi sur Vercel)
+  - `SUPABASE_SERVICE_ROLE_KEY` (serveur uniquement : ajout automatique d'avions au catalogue, import du Calendrier, suppression de compte et limite d'analyses, à déclarer aussi sur Vercel)
+  - `RATE_LIMIT_SALT` (serveur uniquement, à déclarer aussi sur Vercel) : secret de l'empreinte de la limite d'analyses (`lib/quota.js`), longue chaîne aléatoire ; la changer remet les compteurs à zéro
   - `VISION_API_KEY` (serveur uniquement)
   - `CRON_SECRET` (serveur uniquement : protège `/api/evenements/import`, à déclarer aussi sur Vercel, qui l'envoie à la tâche automatique). Lancer l'import à la main : `curl -H "Authorization: Bearer <CRON_SECRET>" http://localhost:3000/api/evenements/import`
   - `ADSB_LOL_API_KEY` (serveur uniquement, facultative) : clé adsb.lol envoyée dans l'en-tête `x-api-key` ; sans clé, 500 requêtes par jour et par adresse IP (partagées avec d'autres sites sur Vercel), remises à zéro à 00:00 UTC. Clé refusée (401) : la carte repasse aussitôt sans clé et ne l'envoie plus pendant 1 h (avertissement dans la console serveur)
 - L'IA de vision n'est appelée que depuis `app/api/`, jamais depuis le navigateur.
 - Supabase Auth → Redirect URLs : uniquement des adresses exactes (`http://localhost:3000/auth/confirm`, `https://www.flighthunter.net/auth/confirm`, `https://<app>.vercel.app/auth/confirm`). Jamais de joker du type `https://*-<équipe>.vercel.app/**` : n'importe qui peut créer un projet Vercel dont l'adresse se termine ainsi et recevoir les liens de connexion.
 - Chaque photo est réduite (environ 1024 px de côté) avant envoi.
-- Reconnaissance (décision d'équipe du 13/11/2026) : identification libre, sans catalogue ni Supabase. Gemini reçoit la photo seule et renvoie en JSON `{ indices, aircraft_name, category, confidence, suggestions }`, le nom étant celui de la page Wikipédia anglaise (« Boeing 747 »). La route cherche ensuite la fiche dans la table `aircraft` (colonne `aliases`, `lib/catalogue.js`), pour l'avion choisi et ses suggestions ; sinon sur Wikidata (`lib/wikidata.js`), et l'avion est alors ajouté au catalogue avec `verified = false` si la confiance est d'au moins 0,7. Si la confiance est faible, proposer les 3 suggestions au lieu d'une réponse.
+- Reconnaissance (décision d'équipe du 13/11/2026) : identification libre, sans catalogue ni Supabase. Gemini reçoit la photo seule et renvoie en JSON `{ indices, aircraft_name, category, confidence, suggestions }`, le nom étant celui de la page Wikipédia anglaise (« Boeing 747 »). La route cherche ensuite la fiche dans la table `aircraft` (colonne `aliases`, `lib/catalogue.js`), pour l'avion choisi et ses suggestions ; sinon sur Wikidata (`lib/wikidata.js`), et l'avion est alors ajouté au catalogue avec `verified = false` si la confiance est d'au moins 0,7 et si l'utilisateur a un compte (un visiteur voit la fiche lue sur Wikidata, sans rien ajouter). Si la confiance est faible, proposer les 3 suggestions au lieu d'une réponse.
 - L'avion reconnu est désigné par son identifiant du catalogue (`b747`), sinon par son numéro Wikidata (`Q179`, si l'ajout au catalogue n'a pas eu lieu), sinon par le nom donné par Gemini. La fiche renvoyée a les mêmes champs que la table `aircraft`, et sa rareté suit la même règle (`units_built`). Nombre d'exemplaires inconnu → rareté 3 (Or), décision d'équipe du 16/11/2026.
 - Wikidata bloque les appels trop nombreux : une seule fiche cherchée par photo (celle de l'avion reconnu), jamais de recherches en rafale.
 - Row Level Security activée sur toutes les tables Supabase : un utilisateur ne lit et n'écrit que ses propres captures. La table `aircraft` est en lecture publique (anon + authenticated).
-- La clé service_role n'est pas utilisée pour les données des utilisateurs : profils, captures et photos passent toujours par la session de l'utilisateur et la RLS. Seule exception : « Supprimer mon compte » supprime la ligne `auth.users` de l'appelant (id lu dans sa session), ce que Supabase ne permet qu'avec cette clé. Chaque Server Action et route vérifie elle-même la session (`lib/auth.js`), sans compter sur `proxy.js`.
-- Connexion obligatoire pour analyser une photo : `/api/identifier` renvoie 401 sans session (quota Gemini).
+- La clé service_role n'est pas utilisée pour les données des utilisateurs : profils, captures et photos passent toujours par la session de l'utilisateur et la RLS. Exceptions : « Supprimer mon compte » supprime la ligne `auth.users` de l'appelant (id lu dans sa session), ce que Supabase ne permet qu'avec cette clé ; la limite d'analyses (`lib/quota.js`) appelle `consume_identify_quota` avec cette clé (compteur anonyme, pas une donnée d'utilisateur). Chaque Server Action et route vérifie elle-même la session (`lib/auth.js`), sans compter sur `proxy.js`.
+- Analyse d'une photo sans compte autorisée, avec une limite (quota Gemini) : `/api/identifier` renvoie 429 (`quota-visiteur` ou `quota-compte`) quand elle est atteinte, et 503 (`quota-indisponible`) à un visiteur si le compteur Supabase ne répond pas.
 - Position de l'utilisateur (écran `/ciel`) : demandée seulement à l'ouverture de l'écran, jamais enregistrée en base ni écrite dans les journaux, envoyée uniquement à `/api/ciel`, qui l'arrondit à environ 5 km avant de l'envoyer à adsb.lol. Le navigateur ne contacte jamais adsb.lol.
 - Carte : crédits « © OpenStreetMap » et « Vols : adsb.lol (ODbL) » toujours visibles. Données de vol : uniquement adsb.lol.
 - Partage d'une carte : texte seul, sans lien (la carte est privée).

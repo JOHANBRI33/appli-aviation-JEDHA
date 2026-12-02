@@ -6,10 +6,16 @@
  * « aircraft », sinon sur Wikidata + Commons. Un avion trouvé sur Wikidata
  * est ajouté au catalogue (verified = false) si Gemini est assez sûr de lui.
  *
- * 🔒  CONNEXION OBLIGATOIRE
- * Cette route appelle l'API Gemini et consomme notre quota : elle renvoie
- * 401 si l'utilisateur n'est pas connecté. Elle vérifie la session elle-même
- * (lib/auth.js), sans compter sur proxy.js ni sur l'écran /photo.
+ * SANS COMPTE AUTORISÉ, AVEC UNE LIMITE
+ * Un visiteur peut identifier un avion sans compte. Chaque analyse consomme
+ * notre quota Gemini : elle est comptée (lib/quota.js, table identify_usage),
+ * 15 par heure et 50 par 24 h pour un visiteur, 30 et 100 pour un compte.
+ * Limite atteinte → 429 avec un code (quota-visiteur / quota-compte) que
+ * l'écran /photo traduit en message. Compteur injoignable → visiteur refusé
+ * (503, quota-indisponible), compte accepté.
+ *
+ * Ajout au catalogue (verified = false) : seulement pour un compte. Un
+ * visiteur voit la fiche lue sur Wikidata, sans rien ajouter.
  */
 
 import { NextResponse } from 'next/server';
@@ -17,6 +23,7 @@ import { identifyAircraftFree, THINKING_LEVEL, SERVICE_OVERLOADED, UNKNOWN_ID } 
 import { fetchAircraftFiche } from '@/lib/wikidata';
 import { addToCatalogue, findByNames, findByWikidataId } from '@/lib/catalogue';
 import { getCurrentUser } from '@/lib/auth';
+import { consumeIdentifyQuota, formatWait } from '@/lib/quota';
 
 // Types MIME acceptés (le navigateur peut envoyer du HEIC mais ne peut pas
 // toujours l'afficher — la validation côté serveur reste nécessaire)
@@ -29,15 +36,8 @@ const AUTO_ADD_MIN_CONFIDENCE = 0.7;
 const VALID_THINKING_LEVELS = new Set(['minimal', 'low', 'medium', 'high']);
 
 export async function POST(request) {
-  // ── Connexion obligatoire ───────────────────────────────────────────────────
-  // Voir commentaire en haut de fichier. Vérifié avant de lire l'image.
+  // Visiteur (null) ou compte : décide de la limite et de l'ajout au catalogue
   const user = await getCurrentUser();
-  if (!user) {
-    return NextResponse.json(
-      { error: 'Connexion obligatoire pour analyser une photo.' },
-      { status: 401 }
-    );
-  }
 
   // ── Lecture du formulaire multipart ────────────────────────────────────────
   let formData;
@@ -83,6 +83,35 @@ export async function POST(request) {
     thinkingLevelParam && VALID_THINKING_LEVELS.has(thinkingLevelParam)
       ? thinkingLevelParam
       : THINKING_LEVEL; // défaut défini dans lib/identification.js
+
+  // ── Limite d'analyses ──────────────────────────────────────────────────────
+  // Après les vérifications de l'image : une photo refusée ne compte pas.
+  const quota = await consumeIdentifyQuota(request, user?.id ?? null);
+  if (!quota.allowed && quota.reason === 'unavailable') {
+    return NextResponse.json(
+      {
+        code: 'quota-indisponible',
+        error: 'L’identification est momentanément indisponible. Réessaie dans un instant, ou connecte-toi.',
+      },
+      { status: 503 }
+    );
+  }
+  if (!quota.allowed) {
+    return NextResponse.json(
+      user
+        ? {
+            code: 'quota-compte',
+            error: `Tu as atteint la limite d’analyses. Réessaie dans ${formatWait(quota.retryAfter)}.`,
+            retryAfter: quota.retryAfter,
+          }
+        : {
+            code: 'quota-visiteur',
+            error: 'Crée un compte pour continuer à identifier des avions.',
+            retryAfter: quota.retryAfter,
+          },
+      { status: 429, headers: { 'Retry-After': String(quota.retryAfter) } }
+    );
+  }
 
   // ── Appel à Gemini ──────────────────────────────────────────────────────────
   const startMs = Date.now();
@@ -176,7 +205,9 @@ export async function POST(request) {
       if (known) {
         fiche = known;
         source = 'catalogue';
-      } else if (result.confidence >= AUTO_ADD_MIN_CONFIDENCE) {
+      } else if (user && result.confidence >= AUTO_ADD_MIN_CONFIDENCE) {
+        // Ajout réservé aux comptes (décision d'équipe : un visiteur
+        // garde la fiche Wikidata, désignée par son numéro « Q… »)
         const added = await addToCatalogue(fiche, result.aircraft_name);
         if (added) {
           fiche = added;
