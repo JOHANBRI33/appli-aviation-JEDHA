@@ -10,6 +10,8 @@ import { Barlow_Condensed, DM_Sans, JetBrains_Mono } from 'next/font/google'
 import { Suspense } from 'react'
 import BottomNav from '@/components/BottomNav'
 import TopNav from '@/components/TopNav'
+import AccountBadge from '@/components/AccountBadge'
+import { CircleUserIcon } from '@/components/icons'
 import { NavigationTracker } from '@/components/BackButton'
 import ServiceWorkerRegister from '@/components/ServiceWorkerRegister'
 import './globals.css'
@@ -55,7 +57,14 @@ export default function RootLayout({ children }) {
       <body className="min-h-full flex flex-col">
         {/* Barre du haut : ordinateur seulement (lg:). Suspense : elle lit l'URL */}
         <Suspense fallback={null}>
-          <TopNav />
+          {/* Rond « Mon compte » : photo, avatar ou initiale (lit la session) */}
+          <TopNav
+            account={
+              <Suspense fallback={<CircleUserIcon className="h-7 w-7" />}>
+                <AccountBadge size={36} />
+              </Suspense>
+            }
+          />
         </Suspense>
         {children}
         {/* Barre du bas : masquée automatiquement sur les écrans plein écran.
