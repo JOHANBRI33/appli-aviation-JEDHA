@@ -308,9 +308,12 @@ APK généré avec [PWABuilder](https://www.pwabuilder.com) à partir de https:/
 - La clé de signature (`signing.keystore`) et ses mots de passe, fournis par PWABuilder, ne vont **jamais** dans le dépôt : ils sont gardés hors de GitHub par l'équipe. Sans eux, impossible de publier une mise à jour de l'APK sous le même nom.
 - `public/.well-known/assetlinks.json` contient l'empreinte SHA-256 de cette clé : sans lui, l'appli affiche une barre d'adresse en haut.
 
-## Améliorations futures
+## Améliorations futures (après la soutenance)
 
 - Anti-triche : pour le MVP, toute photo (appareil photo ou galerie) compte comme « vu en vrai ». Plus tard : vérifier la date de prise de vue (EXIF) ou n'accepter que l'appareil photo.
+- Anti-triche, points (décision du 07/12/2026) : `proposed_aircraft_ids` est écrit depuis le navigateur ; une écriture directe dans l'API Supabase peut l'omettre (NULL → points) ou y mettre l'avion de son choix. Deux chantiers :
+  - migration 013 (la 012 est prise par `capture_photos`) : trigger qui force `proposed_aircraft_ids = '{}'` à l'INSERT d'une capture `seen` quand la liste est absente (les captures d'avant la 011 gardent leurs points) ;
+  - écriture des captures `seen` côté serveur : `/api/identifier` signe son résultat (candidats rattachés au catalogue), une Server Action vérifie la signature et écrit `proposed_*` elle-même, au lieu du navigateur (`lib/enregistrer-capture.js`).
 
 ## Hors périmètre du MVP
 
