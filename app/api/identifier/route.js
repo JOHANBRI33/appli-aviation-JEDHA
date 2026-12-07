@@ -2,9 +2,14 @@
  * app/api/identifier/route.js
  *
  * Route serveur : reçoit une image, Gemini identifie librement l'avion
- * (sans catalogue imposé), puis la fiche est cherchée dans la table Supabase
- * « aircraft », sinon sur Wikidata + Commons. Un avion trouvé sur Wikidata
- * est ajouté au catalogue (verified = false) si Gemini est assez sûr de lui.
+ * (sans catalogue imposé) et dit jusqu'où la photo lui permet d'aller
+ * (niveau : categorie, famille, modele, appareil), avec 1 à 3 candidats.
+ * Chaque candidat est rattaché à la table Supabase « aircraft » ; le premier,
+ * s'il n'y est pas, est cherché sur Wikidata + Commons et ajouté au
+ * catalogue (verified = false) si Gemini est assez sûr de lui.
+ *
+ * Réponse : { niveau, categorie, indices[], immatriculation,
+ *             candidats: [{ nom, confiance (0–100), aircraft_id }], fichesById, … }
  *
  * SANS COMPTE AUTORISÉ, AVEC UNE LIMITE
  * Un visiteur peut identifier un avion sans compte. Chaque analyse consomme
@@ -19,20 +24,20 @@
  */
 
 import { NextResponse } from 'next/server';
-import { identifyAircraftFree, THINKING_LEVEL, SERVICE_OVERLOADED, UNKNOWN_ID } from '@/lib/identification';
+import { identifyAircraftFree, THINKING_LEVEL, SERVICE_OVERLOADED } from '@/lib/identification';
 import { fetchAircraftFiche } from '@/lib/wikidata';
 import { addToCatalogue, findByNames, findByWikidataId } from '@/lib/catalogue';
 import { getCurrentUser } from '@/lib/auth';
 import { consumeIdentifyQuota, formatWait } from '@/lib/quota';
+// Confiance minimale (0–100) pour ajouter au catalogue un avion qui n'y est
+// pas : même seuil que l'écran photo, en dessous duquel l'utilisateur
+// choisit parmi les candidats.
+import { CONFIDENCE_THRESHOLD } from '@/lib/niveaux-identification';
 
 // Types MIME acceptés (le navigateur peut envoyer du HEIC mais ne peut pas
 // toujours l'afficher — la validation côté serveur reste nécessaire)
 const ACCEPTED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif']);
 const MAX_SIZE_BYTES = 5 * 1024 * 1024; // 5 Mo
-// Confiance minimale pour ajouter au catalogue un avion qui n'y est pas :
-// même seuil que l'écran photo (app/photo/PhotoClient.js), en dessous
-// duquel l'utilisateur choisit parmi les suggestions.
-const AUTO_ADD_MIN_CONFIDENCE = 0.7;
 const VALID_THINKING_LEVELS = new Set(['minimal', 'low', 'medium', 'high']);
 
 export async function POST(request) {
@@ -155,45 +160,48 @@ export async function POST(request) {
   const gemini_ms = Date.now() - startMs;
   console.log(`/api/identifier: réponse de ${result.model_used} en ${gemini_ms} ms (${result.attempts} tentative(s))`);
 
-  // Aucun avion visible sur la photo : pas de recherche Wikidata
-  if (result.aircraft_name === UNKNOWN_ID) {
-    return NextResponse.json({
-      indices:       result.indices,
-      aircraft_id:   UNKNOWN_ID,
-      aircraft_name: 'Avion non reconnu',
-      confidence:    result.confidence,
-      suggestions:   [],
-      fichesById:    {},
-      duration_ms:   gemini_ms,
-      model_used:    result.model_used,
-      attempts:      result.attempts,
-    });
+  const common = {
+    niveau:          result.niveau,
+    categorie:       result.categorie,
+    indices:         result.indices,
+    immatriculation: result.immatriculation,
+    duration_ms:     gemini_ms,
+    model_used:      result.model_used,
+    attempts:        result.attempts,
+  };
+
+  // Aucun aéronef visible, ou réponse de Gemini illisible : pas de recherche
+  // de fiche. L'écran propose de chercher l'avion dans le catalogue.
+  const [first] = result.candidats;
+  if (!first) {
+    return NextResponse.json({ ...common, candidats: [], fichesById: {}, fiche_source: null, invalid: result.invalid });
   }
 
-  // ── Fiche de l'avion ─────────────────────────────────────────────────────
+  // ── Fiches des candidats ─────────────────────────────────────────────────
   // 1. Catalogue Supabase (fiches relues, aucun appel à Wikidata), pour
-  //    l'avion choisi par Gemini et pour ses suggestions.
-  // 2. Sinon Wikidata en direct, seulement pour l'avion choisi (Wikidata
-  //    bloque les appels trop nombreux) ; s'il est absent du catalogue, on
-  //    l'y ajoute (verified = false) quand Gemini est assez sûr de lui.
-  const names = [result.aircraft_name, ...result.suggestions];
+  //    tous les candidats, en une seule requête.
+  // 2. Sinon Wikidata en direct, seulement pour le premier candidat
+  //    (Wikidata bloque les appels trop nombreux), et jamais quand Gemini
+  //    n'a reconnu qu'une catégorie ; s'il est absent du catalogue, on l'y
+  //    ajoute (verified = false) quand Gemini est assez sûr de lui.
   let catalogue = new Map();
   try {
-    catalogue = await findByNames(names);
+    catalogue = await findByNames(result.candidats.map(c => c.nom));
   } catch (err) {
     console.warn('/api/identifier: catalogue Supabase indisponible :', err.message);
   }
+  const inCatalogue = name => catalogue.get(name.trim().toLowerCase()) ?? null;
 
-  let fiche = catalogue.get(result.aircraft_name.trim().toLowerCase()) ?? null;
+  let fiche = inCatalogue(first.nom);
   let source = fiche ? 'catalogue' : null;
 
-  if (!fiche) {
+  if (!fiche && result.niveau !== 'categorie') {
     try {
-      fiche = await fetchAircraftFiche(result.aircraft_name, result.category);
+      fiche = await fetchAircraftFiche(first.nom, result.categorie);
       source = fiche ? 'wikidata' : null;
     } catch (err) {
       // Wikidata injoignable : on renvoie quand même le nom donné par Gemini
-      console.warn(`/api/identifier: fiche Wikidata indisponible pour « ${result.aircraft_name} » :`, err.message);
+      console.warn(`/api/identifier: fiche Wikidata indisponible pour « ${first.nom} » :`, err.message);
     }
   }
 
@@ -205,10 +213,10 @@ export async function POST(request) {
       if (known) {
         fiche = known;
         source = 'catalogue';
-      } else if (user && result.confidence >= AUTO_ADD_MIN_CONFIDENCE) {
+      } else if (user && first.confiance >= CONFIDENCE_THRESHOLD) {
         // Ajout réservé aux comptes (décision d'équipe : un visiteur
         // garde la fiche Wikidata, désignée par son numéro « Q… »)
-        const added = await addToCatalogue(fiche, result.aircraft_name);
+        const added = await addToCatalogue(fiche, first.nom);
         if (added) {
           fiche = added;
           source = 'ajout';
@@ -220,37 +228,34 @@ export async function POST(request) {
     }
   }
 
-  // L'avion est désigné par son identifiant du catalogue (ex. b747), sinon
-  // par son numéro Wikidata, sinon par le nom donné par Gemini.
-  const aircraft_id = fiche?.id ?? result.aircraft_name;
-
-  // Suggestions : identifiant du catalogue quand on le connaît, sinon le nom
+  // Chaque candidat est rattaché à sa fiche : identifiant du catalogue
+  // (ex. b747), numéro Wikidata pour le premier s'il n'a pas été ajouté,
+  // sinon null (seul le nom donné par Gemini est connu). Deux noms qui
+  // mènent au même avion (« Airbus A320 », « Airbus A320 family ») n'en
+  // font qu'un : on garde le plus probable.
   const fichesById = {};
-  if (fiche) fichesById[fiche.id] = fiche;
-  const suggestionIds = result.suggestions
-    .filter(name => name !== result.aircraft_name)
-    .map(name => {
-      const known = catalogue.get(name.trim().toLowerCase());
-      if (!known) return name;
-      fichesById[known.id] = known;
-      return known.id;
-    });
-  const suggestions = [...new Set([aircraft_id, ...suggestionIds])].slice(0, 3);
+  const usedIds = new Set();
+  const candidats = [];
+  result.candidats.forEach((candidat, index) => {
+    const found = index === 0 ? fiche : inCatalogue(candidat.nom);
+    if (found && usedIds.has(found.id)) return;
+    if (found) {
+      usedIds.add(found.id);
+      fichesById[found.id] = found;
+    }
+    candidats.push({ nom: candidat.nom, confiance: candidat.confiance, aircraft_id: found?.id ?? null });
+  });
 
   const duration_ms = Date.now() - startMs;
   console.log(`/api/identifier: fiche (${source ?? 'aucune'}) en ${duration_ms - gemini_ms} ms`);
 
   // La clé API n'apparaît jamais dans la réponse (elle reste dans lib/identification.js)
   return NextResponse.json({
-    indices:       result.indices,
-    aircraft_id,
-    aircraft_name: fiche?.name ?? result.aircraft_name,
-    confidence:    result.confidence,
-    suggestions,
+    ...common,
+    candidats,     // [{ nom, confiance (0–100), aircraft_id }], du plus probable au moins probable
     fichesById,    // { id: fiche } — vide si aucune fiche trouvée
     fiche_source:  source, // 'catalogue' | 'ajout' | 'wikidata' | null
     duration_ms,
-    model_used:    result.model_used,
-    attempts:      result.attempts,
+    invalid:       false,
   });
 }

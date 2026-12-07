@@ -26,7 +26,7 @@ import { createClient } from '@supabase/supabase-js';
 import SkyBackground from '@/components/SkyBackground';
 import BackButton from '@/components/BackButton';
 import RarityBadge from '@/components/RarityBadge';
-import { pointsForRarity, RARITY_LEVELS } from '@/lib/points';
+import { capturePoints, RARITY_LEVELS } from '@/lib/points';
 import { CameraIcon, TrophyIcon, WarehouseIcon } from '@/components/icons';
 import { requireProfile } from '@/lib/auth';
 import { getMyCaptures, signPhotoUrls } from '@/lib/captures';
@@ -109,9 +109,12 @@ async function HangarContent() {
   const seen = seenItems.map(item => item.aircraft);
   const collection = collectionItems.map(item => item.aircraft);
 
-  // Points : barème de lib/points.js appliqué à chaque avion vu en vrai
-  // (la collection rapporte 0 point)
-  const points = seen.reduce((total, aircraft) => total + pointsForRarity(aircraft.rarity), 0);
+  // Points : barème de lib/points.js appliqué à chaque avion vu en vrai,
+  // sauf s'il a été choisi hors des candidats de Gemini (capturePoints) ;
+  // la collection rapporte 0 point
+  const points = seenItems.reduce(
+    (total, { capture, aircraft }) => total + capturePoints(capture, aircraft.rarity), 0,
+  );
 
   // Modèles différents dans le Hangar, vus en vrai ou en collection
   const modelsOwned = new Set([...seen, ...collection].map(aircraft => aircraft.id)).size;

@@ -9,9 +9,17 @@
  *                  ordinateur, zone où glisser la photo d'un appareil photo
  *   2. 'loading' : écran 03 « Analyse en cours… » — la photo est réduite à
  *                  1024 px puis envoyée à /api/identifier ; bouton Annuler
- *   3. 'result'  : - confiance ≥ 70 % → l'avion reconnu
- *                  - sinon, ou avion inconnu → écran 04 « On n'est pas sûrs… »
- *                    avec les 3 suggestions de Gemini
+ *   3. 'result'  : - 1er candidat ≥ 70 (sur 100) et niveau plus précis que
+ *                    la catégorie → un seul modèle, avec ses indices
+ *                  - sinon → « Je ne suis pas sûr » et les candidats avec
+ *                    leur pourcentage (lib/niveaux-identification.js)
+ *                  - toujours la ligne du niveau atteint (« Famille
+ *                    identifiée : Airbus A320 »)
+ *                  - « Ce n'est pas ça » : choisir un autre candidat, ou
+ *                    chercher l'avion dans le catalogue (prop catalogue).
+ *                    Seul un avion proposé par Gemini rapporte des points
+ *                    (lib/points.js) ; un avion trouvé par la recherche
+ *                    entre au Hangar avec 0 point.
  *   4. 'error'   : message d'erreur et bouton pour réessayer
  *   5. 'quota'   : un visiteur a atteint la limite d'analyses (lib/quota.js)
  *                  → « Crée un compte pour continuer à identifier des avions »
@@ -32,6 +40,7 @@
  *   resume   {boolean}  true au retour de /inscription ou /connexion
  *                       (?reprise=1) : on réaffiche le résultat gardé
  *   loggedIn {boolean}  false pour un visiteur sans compte
+ *   catalogue {object[]} avions du catalogue (id, name, manufacturer, category, rarity)
  */
 
 import { useState, useRef, useEffect, useEffectEvent } from 'react';
@@ -46,14 +55,19 @@ import { MapPinIcon } from '@/components/icons';
 import { pointsForRarity } from '@/lib/points';
 import { loginUrl } from '@/lib/redirection';
 import { newAttemptId, saveSeenCapture } from '@/lib/enregistrer-capture';
+import {
+  candidateKey, isCatalogueId, isConfident, levelText, proposedCatalogueIds,
+} from '@/lib/niveaux-identification';
+import { normalizeText } from '@/lib/texte';
 import { dropExpiredPending, savePending, takePending } from './reprise';
 
 // Retour sur /photo après l'inscription ou la connexion d'un visiteur
 const RESUME_PATH = '/photo?reprise=1';
 const SIGN_UP_TO_KEEP = `/inscription?suivant=${encodeURIComponent(RESUME_PATH)}`;
 
-// En dessous de ce seuil, on demande à l'utilisateur de choisir parmi les suggestions
-const CONFIDENCE_THRESHOLD = 0.7;
+// Recherche dans le catalogue : à partir de 2 lettres, 6 résultats au plus
+const SEARCH_MIN_LENGTH = 2;
+const SEARCH_MAX_RESULTS = 6;
 
 // Délai maximum de l'analyse (Gemini peut réessayer côté serveur s'il est saturé)
 const ANALYSE_TIMEOUT_MS = 45_000;
@@ -77,9 +91,6 @@ function writeLastPlace(place) {
     // Pas grave : le champ sera simplement vide la prochaine fois
   }
 }
-
-// Réponse de Gemini quand l'avion n'est pas dans le catalogue (voir lib/identification.js)
-const UNKNOWN_ID = 'inconnu';
 
 // Réduction de la photo côté navigateur avant envoi
 const COMPRESSION_OPTIONS = {
@@ -192,10 +203,16 @@ const ChevronLeftIcon = (props) => (
     <path d="m15 18-6-6 6-6" />
   </Icon>
 );
+const SearchIcon = (props) => (
+  <Icon {...props}>
+    <path d="m21 21-4.34-4.34" />
+    <circle cx="11" cy="11" r="8" />
+  </Icon>
+);
 
 // ─── Écran principal ─────────────────────────────────────────────────────────
 
-export default function PhotoClient({ resume = false, loggedIn = false }) {
+export default function PhotoClient({ resume = false, loggedIn = false, catalogue = [] }) {
   // 'idle' | 'loading' | 'result' | 'error' | 'quota' | 'resuming' | 'resume-failed'
   const [step, setStep]         = useState(resume ? 'resuming' : 'idle');
   const [preview, setPreview]   = useState(null);   // URL blob de la photo de l'utilisateur
@@ -204,8 +221,8 @@ export default function PhotoClient({ resume = false, loggedIn = false }) {
   const [initialPlace, setInitialPlace] = useState(''); // lieu saisi avant une reconnexion
   const [lastFile, setLastFile] = useState(null);   // pour le bouton « Réessayer »
   const [result, setResult]     = useState(null);   // réponse de /api/identifier
-  const [chosenId, setChosenId] = useState(null);   // avion choisi parmi les suggestions
-  const [showSuggestions, setShowSuggestions] = useState(false); // « Ce n'est pas lui ? »
+  const [chosenId, setChosenId] = useState(null);   // avion choisi par l'utilisateur (candidat ou recherche)
+  const [correcting, setCorrecting] = useState(false); // « Ce n'est pas ça » ouvert
   const [error, setError]       = useState(null);
   const [canRetry, setCanRetry] = useState(true);   // false : réessayer ne servirait à rien (limite)
   const [autoSave, setAutoSave] = useState(false);  // retour d'un visiteur : ajout sans retoucher
@@ -231,7 +248,8 @@ export default function PhotoClient({ resume = false, loggedIn = false }) {
       // L'adresse redevient /photo : un rechargement ne relance pas la reprise
       window.history.replaceState(null, '', '/photo');
       if (cancelled) return;
-      if (!pending) {
+      // Résultat gardé avant cette version (sans candidats) : on reprend la photo
+      if (!pending || !Array.isArray(pending.result?.candidats)) {
         setStep('resume-failed');
         return;
       }
@@ -253,7 +271,7 @@ export default function PhotoClient({ resume = false, loggedIn = false }) {
     setAutoSave(false);
     setResult(null);
     setChosenId(null);
-    setShowSuggestions(false);
+    setCorrecting(false);
     setLastFile(file);
     setPhoto(null);
     setInitialPlace('');
@@ -371,7 +389,7 @@ export default function PhotoClient({ resume = false, loggedIn = false }) {
     setInitialPlace('');
     setResult(null);
     setChosenId(null);
-    setShowSuggestions(false);
+    setCorrecting(false);
     setError(null);
     setStep('idle');
   }
@@ -383,12 +401,20 @@ export default function PhotoClient({ resume = false, loggedIn = false }) {
     cameraInputRef.current?.click();
   }
 
-  // Avion à afficher : celui choisi par l'utilisateur, ou celui de Gemini
-  // s'il est reconnu avec assez de confiance. Sinon null → écran des suggestions.
-  let shownId = chosenId;
-  if (!shownId && result && !showSuggestions) {
-    const confident = result.aircraft_id !== UNKNOWN_ID && result.confidence >= CONFIDENCE_THRESHOLD;
-    if (confident) shownId = result.aircraft_id;
+  // Avion à afficher : celui choisi par l'utilisateur, sinon le 1er candidat
+  // de Gemini s'il est sûr (isConfident). Sinon null → « Je ne suis pas sûr ».
+  const autoId = result && isConfident(result) ? candidateKey(result.candidats[0]) : null;
+  const shownId = chosenId ?? autoId;
+
+  // Fiche d'un avion : celle renvoyée par l'analyse, sinon la ligne du
+  // catalogue léger (avion trouvé par la recherche)
+  const catalogueById = new Map(catalogue.map(aircraft => [aircraft.id, aircraft]));
+  const ficheFor = id => result?.fichesById?.[id] ?? catalogueById.get(id) ?? null;
+
+  /** Choix de l'utilisateur (candidat ou recherche) : on affiche cet avion. */
+  function choose(id) {
+    setChosenId(id);
+    setCorrecting(false);
   }
 
   return (
@@ -436,7 +462,7 @@ export default function PhotoClient({ resume = false, loggedIn = false }) {
       )}
 
       {step === 'result' && result && (
-        shownId ? (
+        shownId && !correcting ? (
           <AircraftResult
             key={shownId}
             preview={preview}
@@ -445,18 +471,24 @@ export default function PhotoClient({ resume = false, loggedIn = false }) {
             initialPlace={initialPlace}
             result={result}
             aircraftId={shownId}
-            chosenByUser={!!chosenId}
+            fiche={ficheFor(shownId)}
+            chosenByUser={chosenId !== null}
             loggedIn={loggedIn}
             autoSave={autoSave}
-            onShowSuggestions={() => { setChosenId(null); setShowSuggestions(true); }}
+            onCorrect={() => setCorrecting(true)}
             onRestart={restart}
             onScanAgain={scanAgain}
           />
         ) : (
-          <SuggestionsView
+          // Sans avion affiché : « Je ne suis pas sûr ». Après « Ce n'est
+          // pas ça » : les autres candidats et la recherche, avec un retour.
+          <CandidatesView
             preview={preview}
             result={result}
-            onChoose={setChosenId}
+            catalogue={catalogue}
+            rejectedId={shownId}
+            onChoose={choose}
+            onBack={shownId ? () => setCorrecting(false) : restart}
             onRestart={restart}
           />
         )
@@ -589,8 +621,8 @@ function LoadingView({ preview, onCancel }) {
 // ─── Étape 3a : avion reconnu (ou choisi par l'utilisateur) ──────────────────
 
 function AircraftResult({
-  preview, photo, attemptId, initialPlace, result, aircraftId, chosenByUser,
-  loggedIn, autoSave, onShowSuggestions, onRestart, onScanAgain,
+  preview, photo, attemptId, initialPlace, result, aircraftId, fiche, chosenByUser,
+  loggedIn, autoSave, onCorrect, onRestart, onScanAgain,
 }) {
   const router = useRouter();
   // 'idle' | 'saving' | 'leaving' | 'added' | 'already-seen'
@@ -602,14 +634,21 @@ function AircraftResult({
   // une analyse, jamais au rendu serveur : localStorage est donc lisible ici.
   const [place, setPlace]         = useState(() => initialPlace || readLastPlace());
 
-  // La fiche vient de Supabase ; si elle manque, on affiche au moins le nom
-  const fiche = result.fichesById?.[aircraftId];
-  const name = fiche?.name ?? (aircraftId === result.aircraft_id ? result.aircraft_name : aircraftId);
+  // Fiche du catalogue ou de Wikidata ; si elle manque, on affiche au moins
+  // le nom donné par Gemini
+  const [first] = result.candidats;
+  const candidat = result.candidats.find(c => candidateKey(c) === aircraftId);
+  const name = fiche?.name ?? candidat?.nom ?? aircraftId;
 
   // Seul un avion du catalogue peut entrer dans le Hangar. Une fiche venue de
   // Wikidata sans ajout au catalogue a pour identifiant un numéro « Q… ».
-  const inCatalogue = Boolean(fiche) && !/^Q\d+$/.test(fiche.id);
-  const points = pointsForRarity(fiche?.rarity);
+  const inCatalogue = Boolean(fiche) && isCatalogueId(fiche.id);
+
+  // Points seulement pour un avion proposé par Gemini (même règle que
+  // earnsPoints dans lib/points.js) ; trouvé par la recherche : 0 point
+  const proposedIds = proposedCatalogueIds(result);
+  const earnsPoints = proposedIds.includes(aircraftId);
+  const points = earnsPoints ? pointsForRarity(fiche?.rarity) : 0;
 
   function addToHangar() {
     setSaveError(null);
@@ -624,8 +663,15 @@ function AircraftResult({
       photo,
       attemptId,
       place,
-      // Confiance de Gemini seulement pour l'avion qu'il a lui-même reconnu
-      confidence: chosenByUser ? null : result.confidence,
+      // Ce que Gemini avait proposé, gardé même après une correction :
+      // l'avion retenu (aircraftId) est celui qui entre au Hangar
+      identification: {
+        level: result.niveau,
+        proposedName: first?.nom ?? null,
+        proposedId: isCatalogueId(first?.aircraft_id) ? first.aircraft_id : null,
+        proposedIds,
+        confidence: first?.confiance ?? null,   // 0–100, converti à l'enregistrement
+      },
     });
 
     if (saved.status === 'logged-out') {
@@ -673,6 +719,7 @@ function AircraftResult({
         name={name}
         rarity={fiche?.rarity}
         points={saveStep === 'added' ? points : null}
+        earnsPoints={earnsPoints}
         onScanAgain={onScanAgain}
       />
     );
@@ -690,8 +737,10 @@ function AircraftResult({
             <CheckIcon className="h-4 w-4" />
             {chosenByUser
               ? 'Choisi par toi'
-              : `Identifié · ${Math.round(result.confidence * 100)} %`}
+              : `Identifié · ${first.confiance} %`}
           </p>
+          {/* Niveau atteint par l'analyse, toujours affiché */}
+          <p className="typo-body-sm text-ink-muted">{levelText(result)}</p>
 
           {fiche?.rarity && (
             <div>
@@ -705,7 +754,18 @@ function AircraftResult({
               <p className="typo-body text-ink-muted">{fiche.manufacturer}</p>
             )}
           </div>
+
+          {/* Indices vus sur la photo : seulement pour l'avion que Gemini a reconnu */}
+          {!chosenByUser && <HintList result={result} />}
         </div>
+
+        {/* Choisi par la recherche : il entre au Hangar, sans points */}
+        {inCatalogue && !earnsPoints && (
+          <p className="typo-body-sm rounded-md bg-brand-blue-soft px-3.5 py-3 text-ink">
+            Choisi dans le catalogue : il rejoindra ton Hangar, mais sans points. Seuls les avions
+            proposés par l’analyse en rapportent.
+          </p>
+        )}
 
         {canAdd ? (
           // Lieu facultatif, en texte libre (jamais de position GPS)
@@ -734,8 +794,8 @@ function AircraftResult({
         {fiche?.description && <p className="typo-body text-ink">{fiche.description}</p>}
 
         <div className="flex flex-col items-center">
-          <button type="button" onClick={onShowSuggestions} className={TEXT_LINK}>
-            Ce n’est pas lui ? Voir les suggestions
+          <button type="button" onClick={onCorrect} className={TEXT_LINK}>
+            Ce n’est pas ça
           </button>
           {canAdd && (
             <button type="button" onClick={onRestart} className={TEXT_LINK}>
@@ -803,15 +863,23 @@ function AircraftResult({
  * points = nombre de points gagnés (« +50 pts », en orange récompense),
  * ou null si l'avion était déjà vu en vrai : on garde la première photo et
  * l'utilisateur ne gagne rien de plus (lien vers sa carte).
+ * earnsPoints = false : avion choisi par la recherche, ajouté sans points.
  */
-function SavedView({ aircraftId, name, rarity, points, onScanAgain }) {
+function SavedView({ aircraftId, name, rarity, points, earnsPoints, onScanAgain }) {
   const added = points !== null;
 
   return (
     <div className="flex flex-1 flex-col px-6 pt-8 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
       <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center" aria-live="polite">
         <RarityBadge rarity={rarity} width={96} />
-        {added ? (
+        {added && !earnsPoints ? (
+          <>
+            <h1 className="typo-title-md text-ink">Ajouté à ton Hangar</h1>
+            <p className="typo-body text-ink-muted">
+              Le {name} rejoint tes avions vus en vrai. Choisi dans le catalogue, il ne rapporte pas de points.
+            </p>
+          </>
+        ) : added ? (
           <>
             <p className="typo-display-reward text-reward">+{points}</p>
             <h1 className="typo-title-md text-ink">
@@ -893,17 +961,40 @@ function QuotaView() {
   );
 }
 
-// ─── Étape 3b : écran 04 « On n'est pas sûrs… » ──────────────────────────────
+// ─── Étape 3b : « Je ne suis pas sûr » / « Ce n'est pas ça » ─────────────────
 
-function SuggestionsView({ preview, result, onChoose, onRestart }) {
-  const suggestions = (result.suggestions ?? []).filter(id => id !== UNKNOWN_ID);
+/**
+ * Sans avion affiché (confiance < 70, ou seulement une catégorie) :
+ * « Je ne suis pas sûr », les candidats avec leur pourcentage, et « Ce n'est
+ * pas ça » qui ouvre la recherche dans le catalogue.
+ * Après « Ce n'est pas ça » sur un résultat (rejectedId) : les autres
+ * candidats et la recherche tout de suite, avec un retour au résultat.
+ */
+function CandidatesView({ preview, result, catalogue, rejectedId, onChoose, onBack, onRestart }) {
+  const correcting = Boolean(rejectedId);
+  const candidats = result.candidats.filter(c => candidateKey(c) !== rejectedId);
+  // Rien à proposer : la recherche s'ouvre directement
+  const [searching, setSearching] = useState(correcting || result.candidats.length === 0);
+
+  let intro;
+  if (result.candidats.length === 0) {
+    intro = result.invalid
+      ? 'L’analyse n’a pas abouti. Cherche ton avion dans le catalogue, ou reprends la photo.'
+      : 'Je n’ai pas pu identifier d’avion sur cette photo. Rapproche-toi ou reprends-la, ou cherche-le dans le catalogue.';
+  } else if (correcting) {
+    intro = candidats.length > 0
+      ? 'C’est peut-être l’un de ceux-ci. Sinon, cherche-le dans le catalogue.'
+      : 'Cherche ton avion dans le catalogue.';
+  } else {
+    intro = 'Ton avion est peut-être l’un de ceux-ci. Choisis le bon pour ouvrir sa fiche.';
+  }
 
   return (
     <div className="flex flex-1 flex-col">
       {/* Barre titre avec retour */}
       <button
         type="button"
-        onClick={onRestart}
+        onClick={onBack}
         className="flex h-13 items-center gap-1.5 self-start px-4 text-base font-semibold text-ink"
       >
         <ChevronLeftIcon className="h-6 w-6" />
@@ -914,29 +1005,38 @@ function SuggestionsView({ preview, result, onChoose, onRestart }) {
         <UserPhoto preview={preview} className="h-40" />
 
         <div className="flex flex-col gap-1.5">
-          <h1 className="typo-title-lg text-ink">On n’est pas sûrs…</h1>
-          <p className="typo-body text-ink-muted">
-            {suggestions.length > 0
-              ? 'Ton avion est peut-être l’un de ceux-ci. Choisis le bon pour ouvrir sa fiche.'
-              : 'Ton avion n’est peut-être pas encore dans notre catalogue.'}
-          </p>
+          <h1 className="typo-title-lg text-ink">{correcting ? 'Ce n’est pas ça ?' : 'Je ne suis pas sûr'}</h1>
+          {/* Niveau atteint par l'analyse, toujours affiché */}
+          <p className="typo-data text-ink-muted">{levelText(result)}</p>
+          <p className="typo-body text-ink-muted">{intro}</p>
         </div>
 
-        {suggestions.length > 0 && (
+        {!correcting && <HintList result={result} />}
+
+        {candidats.length > 0 && (
           <ul className="flex flex-col gap-3.5">
-            {suggestions.map(id => (
-              <li key={id}>
-                <SuggestionRow id={id} fiche={result.fichesById?.[id]} onChoose={onChoose} />
+            {candidats.map(candidat => (
+              <li key={candidateKey(candidat)}>
+                <CandidateRow
+                  name={result.fichesById?.[candidat.aircraft_id]?.name ?? candidat.nom}
+                  fiche={result.fichesById?.[candidat.aircraft_id]}
+                  percent={candidat.confiance}
+                  onChoose={() => onChoose(candidateKey(candidat))}
+                />
               </li>
             ))}
           </ul>
         )}
 
-        <div className="flex flex-col items-center gap-3.5 pt-1.5">
-          {/* La recherche par nom est l'écran 10 du Figma (à créer) */}
-          <Link href="/recherche" className={OUTLINE_BUTTON}>
-            Chercher par nom
-          </Link>
+        {searching ? (
+          <CatalogueSearch catalogue={catalogue} onChoose={onChoose} />
+        ) : (
+          <button type="button" onClick={() => setSearching(true)} className={OUTLINE_BUTTON}>
+            Ce n’est pas ça
+          </button>
+        )}
+
+        <div className="flex flex-col items-center">
           <button type="button" onClick={onRestart} className={TEXT_LINK}>
             Reprendre la photo
           </button>
@@ -946,14 +1046,17 @@ function SuggestionsView({ preview, result, onChoose, onRestart }) {
   );
 }
 
-/** Ligne d'une suggestion (composant « Ligne avion » du Figma). */
-function SuggestionRow({ id, fiche, onChoose }) {
+/**
+ * Ligne d'un avion (composant « Ligne avion » du Figma), avec le
+ * pourcentage de confiance de Gemini pour un candidat.
+ */
+function CandidateRow({ name, fiche, percent = null, onChoose }) {
   const details = [fiche?.manufacturer, CATEGORY_LABELS[fiche?.category]].filter(Boolean).join(' · ');
 
   return (
     <button
       type="button"
-      onClick={() => onChoose(id)}
+      onClick={onChoose}
       className="flex w-full items-center gap-3 rounded-2xl border border-line bg-surface-raised
                  py-3 pl-3 pr-3.5 text-left active:bg-brand-blue-soft"
     >
@@ -962,11 +1065,93 @@ function SuggestionRow({ id, fiche, onChoose }) {
         <PlaneIcon className="h-6.5 w-6.5" strokeWidth={1.5} />
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="typo-item-title truncate text-ink">{fiche?.name ?? id}</span>
+        <span className="typo-item-title truncate text-ink">{name}</span>
         {details && <span className="truncate text-xs text-ink-muted">{details}</span>}
       </span>
+      {percent !== null && (
+        <span className="typo-data shrink-0 text-ink-muted">{percent} %</span>
+      )}
       <ChevronRightIcon className="h-4.5 w-4.5 text-ink" />
     </button>
+  );
+}
+
+/**
+ * Recherche dans le catalogue, sans quitter l'écran (la photo est gardée).
+ * Par nom ou constructeur, sans tenir compte des majuscules ni des accents.
+ * Un avion trouvé ici rejoint le Hangar sans points (lib/points.js).
+ */
+function CatalogueSearch({ catalogue, onChoose }) {
+  const [query, setQuery] = useState('');
+  const search = normalizeText(query);
+  const results = search.length < SEARCH_MIN_LENGTH ? [] : catalogue
+    .filter(aircraft => normalizeText(aircraft.name).includes(search)
+                     || normalizeText(aircraft.manufacturer).includes(search))
+    .slice(0, SEARCH_MAX_RESULTS);
+
+  return (
+    <div className="flex flex-col gap-3">
+      <label
+        className="flex h-13 items-center gap-2.5 rounded-md border-[1.5px] border-line
+                   bg-surface-raised px-3.5 focus-within:border-ink"
+      >
+        <SearchIcon className="h-5 w-5 text-ink" />
+        <span className="sr-only">Chercher un avion dans le catalogue, par nom ou constructeur</span>
+        <input
+          type="search"
+          value={query}
+          onChange={event => setQuery(event.target.value)}
+          placeholder="Chercher dans le catalogue"
+          autoComplete="off"
+          enterKeyHint="search"
+          className="typo-body min-w-0 flex-1 bg-transparent text-ink outline-none placeholder:text-ink-muted"
+        />
+      </label>
+      <p className="typo-body-sm text-ink-muted">
+        Un avion choisi ici rejoint ton Hangar sans points : seuls les avions proposés par l’analyse en rapportent.
+      </p>
+
+      {search.length >= SEARCH_MIN_LENGTH && (
+        results.length > 0 ? (
+          <ul className="flex flex-col gap-3" aria-live="polite">
+            {results.map(aircraft => (
+              <li key={aircraft.id}>
+                <CandidateRow name={aircraft.name} fiche={aircraft} onChoose={() => onChoose(aircraft.id)} />
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="typo-body-sm text-ink-muted" aria-live="polite">
+            {catalogue.length === 0
+              ? 'Le catalogue est indisponible pour l’instant. Reprends la photo dans un moment.'
+              : 'Aucun avion du catalogue ne correspond.'}
+          </p>
+        )
+      )}
+    </div>
+  );
+}
+
+/** Indices vus sur la photo, et l'immatriculation si Gemini l'a lue. */
+function HintList({ result }) {
+  const indices = result.indices ?? [];
+  if (indices.length === 0 && !result.immatriculation) return null;
+
+  return (
+    <ul className="flex flex-col gap-1.5">
+      {indices.map(indice => (
+        <li key={indice} className="typo-body-sm flex gap-2 text-ink">
+          <span aria-hidden="true" className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-brand-blue" />
+          {indice}
+        </li>
+      ))}
+      {result.immatriculation && (
+        <li className="typo-body-sm flex gap-2 text-ink">
+          <span aria-hidden="true" className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-brand-blue" />
+          <span>Immatriculation lue : <span className="font-mono">{result.immatriculation}</span></span>
+        </li>
+      )}
+    </ul>
   );
 }
 
