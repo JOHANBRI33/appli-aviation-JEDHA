@@ -190,7 +190,7 @@ RLS : lecture publique, aucune écriture pour anon / authenticated.
 
 - Rien ne redescend : `collection` peut passer à `seen`, jamais l'inverse. Une capture `seen` garde sa première photo (seul le lieu peut changer). Un avion déjà vu en vrai affiche « Déjà dans ton Hangar », sans points.
 - Les points ne sont jamais stockés : ils se calculent à partir des avions vus en vrai et du barème de `lib/points.js`, recopié dans `get_leaderboard()` (à garder identique). Un avion choisi par la recherche dans le catalogue (hors des candidats de Gemini) entre au Hangar avec 0 point (décision du 07/12/2026). Limite : `proposed_aircraft_ids` est écrit depuis le navigateur, ce n'est pas un anti-triche.
-- Les badges se déduisent de la rareté (`aircraft.rarity`) des avions vus en vrai : pas de table `badges`.
+- Les badges se déduisent de la rareté (`aircraft.rarity`) des avions vus en vrai qui rapportent des points (`earnsPoints`, `lib/points.js`) : un avion à 0 point ne donne pas de badge. Pas de table `badges`.
 - Fonctions SQL : `username_available(candidate)` (pseudo libre ?, appelable sans compte), `get_leaderboard(max_rows)` (pseudo, avatar, nombre d'avions vus, score ; utilisateurs connectés seulement) et `create_my_profile(new_username)` (crée le profil de l'appelant seulement, s'il n'en a pas).
 - Droits par colonne : un `select('*')` sur `profiles` échoue, il faut nommer les colonnes (`id, username`).
 - Storage : bucket privé `captures` (5 Mo, JPEG / PNG / WebP), chaque utilisateur ne lit, n'envoie et ne supprime que dans son dossier `<user_id>/`. Pas de politique UPDATE : une photo n'est jamais remplacée (pas d'upsert). Photos affichées par des adresses signées valables 1 h.

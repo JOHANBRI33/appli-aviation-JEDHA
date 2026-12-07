@@ -871,7 +871,8 @@ function SavedView({ aircraftId, name, rarity, points, earnsPoints, onScanAgain 
   return (
     <div className="flex flex-1 flex-col px-6 pt-8 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
       <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center" aria-live="polite">
-        <RarityBadge rarity={rarity} width={96} />
+        {/* Avion à 0 point : pas de badge gagné, badge estompé */}
+        <RarityBadge rarity={rarity} width={96} muted={added && !earnsPoints} />
         {added && !earnsPoints ? (
           <>
             <h1 className="typo-title-md text-ink">Ajouté à ton Hangar</h1>
