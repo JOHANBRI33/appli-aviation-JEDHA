@@ -17,6 +17,24 @@
 import { useState, useRef, useCallback } from 'react';
 import imageCompression from 'browser-image-compression';
 import AircraftCard from '@/components/AircraftCard';
+import { candidateKey, levelText, percentToRatio } from '@/lib/niveaux-identification';
+
+/**
+ * Réponse de /api/identifier (niveau, candidats avec confiance 0–100) →
+ * champs affichés par le labo (1er candidat, confiance 0–1, suggestions).
+ */
+function toLaboResult(data) {
+  const candidats = data.candidats ?? [];
+  const first = candidats[0];
+  return {
+    ...data,
+    aircraft_id: first ? candidateKey(first) : null,
+    aircraft_name: data.fichesById?.[first?.aircraft_id]?.name ?? first?.nom ?? 'Avion non reconnu',
+    confidence: percentToRatio(first?.confiance ?? 0),
+    suggestions: candidats.map(candidateKey),
+    indices: [levelText(data), ...(data.indices ?? [])].join(' · '),
+  };
+}
 
 // Niveaux de réflexion proposés à l'utilisateur
 const THINKING_LEVELS = [
@@ -84,13 +102,14 @@ export default function LaboClient() {
         body: formData,
       });
 
-      const data = await response.json();
+      const raw = await response.json();
 
       if (!response.ok) {
-        setError(data.error ?? `Erreur serveur (${response.status}).`);
+        setError(raw.error ?? `Erreur serveur (${response.status}).`);
         return;
       }
 
+      const data = toLaboResult(raw);
       setResult(data);
       // Affiche d'abord la fiche de l'avion reconnu (si disponible dans Supabase)
       setSelectedFiche(data.fichesById?.[data.aircraft_id] ?? null);

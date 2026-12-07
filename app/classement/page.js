@@ -25,7 +25,8 @@ import BackButton from '@/components/BackButton';
 import { CameraIcon } from '@/components/icons';
 import { requireProfile } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
-import { pointsForRarity } from '@/lib/points';
+import { capturePoints } from '@/lib/points';
+import { selectCaptures } from '@/lib/captures';
 
 export const metadata = {
   title: 'Classement — Flight Hunter',
@@ -126,17 +127,17 @@ function withRanks(rows) {
  * vrai encore visibles dans le catalogue (même règle que get_leaderboard).
  */
 async function myScoreOutsideList(supabase) {
-  const { data, error } = await supabase
-    .from('captures')
-    .select('aircraft(rarity)')
-    .eq('status', 'seen');
+  const { data, error } = await selectCaptures(columns =>
+    supabase.from('captures').select(`${columns}, aircraft(rarity)`).eq('status', 'seen'),
+  );
   if (error) throw new Error(`Lecture du Hangar impossible : ${error.message}`);
 
   // Un avion masqué n'est pas lisible (RLS) : aircraft vaut alors null
   const seen = (data ?? []).filter(capture => capture.aircraft);
   if (seen.length === 0) return { unranked: true };
 
-  const score = seen.reduce((total, { aircraft }) => total + pointsForRarity(aircraft.rarity), 0);
+  // Même règle que get_leaderboard : rien pour un avion choisi hors des candidats
+  const score = seen.reduce((total, capture) => total + capturePoints(capture, capture.aircraft.rarity), 0);
   return { beyond: true, score };
 }
 

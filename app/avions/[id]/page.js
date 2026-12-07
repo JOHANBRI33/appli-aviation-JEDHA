@@ -24,7 +24,7 @@ import { PlaneIcon } from '@/components/icons';
 import Link from 'next/link';
 import RemoveCaptureButton from '@/components/RemoveCaptureButton';
 import AddToCollectionButton from '@/components/AddToCollectionButton';
-import { pointsForRarity } from '@/lib/points';
+import { capturePoints, earnsPoints, pointsForRarity } from '@/lib/points';
 import { getCurrentUser } from '@/lib/auth';
 import { loginUrl } from '@/lib/redirection';
 import { getMyCapture, seenDateFr, signPhotoUrls } from '@/lib/captures';
@@ -159,14 +159,19 @@ function CollectionPanel({ fiche, loggedIn, capture }) {
  * points gagnés.
  */
 function MyCapture({ capture, photoUrl, fiche }) {
-  const points = pointsForRarity(fiche.rarity);
+  // 0 si l'avion a été choisi hors des candidats de Gemini (lib/points.js)
+  const points = capturePoints(capture, fiche.rarity);
   return (
     <>
       <div className="flex w-full items-center justify-between">
         <h2 className="typo-title-md text-ink">Ma prise de vue</h2>
-        <span className="typo-data rounded-full bg-success-soft px-2.5 py-1.25 text-success">
-          +{points} pts gagnés
-        </span>
+        {earnsPoints(capture) ? (
+          <span className="typo-data rounded-full bg-success-soft px-2.5 py-1.25 text-success">
+            +{points} pts gagnés
+          </span>
+        ) : (
+          <span className="typo-data text-ink-muted">Choisi dans le catalogue · 0 pt</span>
+        )}
       </div>
 
       <div className="flex w-full items-center gap-3.5">

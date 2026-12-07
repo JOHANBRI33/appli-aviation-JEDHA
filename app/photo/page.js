@@ -17,8 +17,33 @@
 
 import { Suspense } from 'react';
 import { redirect } from 'next/navigation';
+import { cacheLife } from 'next/cache';
+import { createClient } from '@supabase/supabase-js';
 import { chooseUsernameUrl, getCurrentUser, getMyProfile } from '@/lib/auth';
 import PhotoClient from './PhotoClient';
+
+/**
+ * Catalogue léger pour « Ce n'est pas ça » : chercher son avion dans le
+ * catalogue sans quitter l'écran (et sans perdre la photo). Lecture
+ * publique (RLS : avions visibles), mise en cache une heure comme /recherche.
+ * Environ 330 lignes : le filtrage se fait dans le navigateur.
+ */
+async function getCatalogue() {
+  'use cache';
+  cacheLife('hours');
+
+  const supabase = createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+  );
+  const { data, error } = await supabase
+    .from('aircraft')
+    .select('id, name, manufacturer, category, rarity')
+    .order('name');
+
+  if (error) throw new Error(`Lecture du catalogue impossible : ${error.message}`);
+  return data;
+}
 
 export const metadata = {
   title: 'Scanner un avion — Flight Hunter',
@@ -47,5 +72,13 @@ async function PhotoGate({ searchParams }) {
     redirect(chooseUsernameUrl(resume ? '/photo?reprise=1' : '/photo'));
   }
 
-  return <PhotoClient resume={resume} loggedIn={Boolean(user)} />;
+  // Catalogue indisponible : l'écran marche quand même, sans la recherche
+  let catalogue = [];
+  try {
+    catalogue = await getCatalogue();
+  } catch (error) {
+    console.warn('/photo :', error.message);
+  }
+
+  return <PhotoClient resume={resume} loggedIn={Boolean(user)} catalogue={catalogue} />;
 }

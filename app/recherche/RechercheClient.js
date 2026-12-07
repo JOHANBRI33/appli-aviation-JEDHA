@@ -21,6 +21,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { SearchIcon, ChevronRightIcon, PlaneIcon } from '@/components/icons';
+import { normalizeText } from '@/lib/texte';
 
 // Filtres affichés, dans l'ordre (valeurs de la colonne aircraft.category)
 const FILTERS = [
@@ -33,18 +34,8 @@ const FILTERS = [
 
 const CATEGORY_LABELS = Object.fromEntries(FILTERS.map(({ id, label }) => [id, label]));
 
-/**
- * Met un texte sous une forme comparable : minuscules et sans accents.
- * « Hélicoptère » → « helicoptere ». normalize('NFD') sépare chaque lettre
- * de son accent, puis on supprime les accents (caractères U+0300 à U+036F).
- */
-function normalize(text) {
-  return (text ?? '')
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .trim();
-}
+// Minuscules et sans accents (« Aérospatiale » → « aerospatiale »)
+const normalize = normalizeText;
 
 export default function RechercheClient({ catalogue }) {
   const [query, setQuery] = useState('');

@@ -32,7 +32,7 @@ import { getCurrentUser, getMyProfile, getMyProfilePhotoUrl } from '@/lib/auth';
 import Avatar from '@/components/Avatar';
 import { getMyCaptures, signPhotoUrls } from '@/lib/captures';
 import { createClient } from '@/lib/supabase/server';
-import { pointsForRarity } from '@/lib/points';
+import { capturePoints, earnsPoints } from '@/lib/points';
 
 const RECENT_COUNT = 4;
 const numberFr = new Intl.NumberFormat('fr-FR');
@@ -85,14 +85,19 @@ async function getAircraftByIds(ids) {
   return new Map(data.map(aircraft => [aircraft.id, aircraft]));
 }
 
-/** Points : barème de lib/points.js appliqué à chaque avion vu en vrai. */
+/** Points : barème de lib/points.js appliqué à chaque avion vu en vrai (capturePoints). */
 function totalPoints(seen) {
-  return seen.reduce((total, { aircraft }) => total + pointsForRarity(aircraft.rarity), 0);
+  return seen.reduce((total, { capture, aircraft }) => total + capturePoints(capture, aircraft.rarity), 0);
 }
 
-/** Niveaux de badge obtenus : raretés différentes parmi les avions vus (0 à 5). */
+/**
+ * Niveaux de badge obtenus : raretés différentes parmi les avions vus (0 à 5),
+ * sans les avions à 0 point (choisis hors des candidats de Gemini, earnsPoints).
+ */
 function badgesEarned(seen) {
-  return new Set(seen.map(({ aircraft }) => aircraft.rarity).filter(Boolean)).size;
+  return new Set(
+    seen.filter(({ capture }) => earnsPoints(capture)).map(({ aircraft }) => aircraft.rarity).filter(Boolean),
+  ).size;
 }
 
 export default function Home() {

@@ -26,7 +26,7 @@ import { createClient } from '@supabase/supabase-js';
 import SkyBackground from '@/components/SkyBackground';
 import BackButton from '@/components/BackButton';
 import RarityBadge from '@/components/RarityBadge';
-import { pointsForRarity, RARITY_LEVELS } from '@/lib/points';
+import { capturePoints, earnsPoints, RARITY_LEVELS } from '@/lib/points';
 import { CameraIcon, TrophyIcon, WarehouseIcon } from '@/components/icons';
 import { requireProfile } from '@/lib/auth';
 import { getMyCaptures, signPhotoUrls } from '@/lib/captures';
@@ -109,17 +109,22 @@ async function HangarContent() {
   const seen = seenItems.map(item => item.aircraft);
   const collection = collectionItems.map(item => item.aircraft);
 
-  // Points : barème de lib/points.js appliqué à chaque avion vu en vrai
-  // (la collection rapporte 0 point)
-  const points = seen.reduce((total, aircraft) => total + pointsForRarity(aircraft.rarity), 0);
+  // Points : barème de lib/points.js appliqué à chaque avion vu en vrai,
+  // sauf s'il a été choisi hors des candidats de Gemini (capturePoints) ;
+  // la collection rapporte 0 point
+  const points = seenItems.reduce(
+    (total, { capture, aircraft }) => total + capturePoints(capture, aircraft.rarity), 0,
+  );
 
   // Modèles différents dans le Hangar, vus en vrai ou en collection
   const modelsOwned = new Set([...seen, ...collection].map(aircraft => aircraft.id)).size;
 
-  // Nombre d'avions vus en vrai par niveau de rareté (1 à 5)
+  // Nombre d'avions vus en vrai par niveau de rareté (1 à 5), badges compris :
+  // un avion à 0 point (choisi hors des candidats de Gemini, earnsPoints)
+  // ne donne pas de badge
   const countsByRarity = Object.fromEntries(Object.keys(RARITY_LEVELS).map(level => [level, 0]));
-  for (const aircraft of seen) {
-    if (aircraft.rarity in countsByRarity) countsByRarity[aircraft.rarity] += 1;
+  for (const { capture, aircraft } of seenItems) {
+    if (earnsPoints(capture) && aircraft.rarity in countsByRarity) countsByRarity[aircraft.rarity] += 1;
   }
   const levelsEarned = Object.values(countsByRarity).filter(count => count > 0).length;
 
