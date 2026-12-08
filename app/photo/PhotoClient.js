@@ -12,6 +12,11 @@
  *                  (netteté seule, lib/qualite-photo.js) et indices ; la plus
  *                  nette est proposée, l'utilisateur peut en toucher une autre.
  *                  Une seule photo (appareil photo) passe directement à 2.
+ *   1c. 'locating' : photo qui vient d'être prise (appareil photo, moins de
+ *                  10 min) et position jamais demandée → « Utiliser ta
+ *                  position ? » (pour reconnaître les avions qui passent
+ *                  au-dessus de toi). Refus ou erreur : analyse sans croisement.
+ *                  Une photo de la galerie n'utilise jamais la position.
  *   2. 'loading' : écran 03 « Analyse en cours… » — la photo choisie est
  *                  réduite à 1600 px puis envoyée à /api/identifier (une
  *                  série = une seule analyse) ; bouton Annuler
@@ -79,6 +84,56 @@ const SIGN_UP_TO_KEEP = `/inscription?suivant=${encodeURIComponent(RESUME_PATH)}
 // Recherche dans le catalogue : à partir de 2 lettres, 6 résultats au plus
 const SEARCH_MIN_LENGTH = 2;
 const SEARCH_MAX_RESULTS = 6;
+
+// Position pour le croisement avec le ciel en direct (lib/croisement-ciel.js) :
+// seulement pour une photo prise à l'instant, arrondie à 0,01° (~1 km) avant
+// de quitter le navigateur, jamais enregistrée.
+const FRESH_PHOTO_MS = 10 * 60 * 1000;   // photo de moins de 10 min
+const POSITION_TIMEOUT_MS = 5_000;       // délai donné au GPS
+const POSITION_MAX_WAIT_MS = 20_000;     // fenêtre du navigateur ignorée : on continue sans
+const POSITION_STEP_DEG = 0.01;
+
+/** Photo qui vient d'être prise avec l'appareil photo (sa position actuelle a un sens). */
+function canUsePosition(item) {
+  return item.fromCamera === true
+    && typeof navigator !== 'undefined' && 'geolocation' in navigator
+    && Date.now() - item.file.lastModified < FRESH_PHOTO_MS;
+}
+
+/** État de la permission : 'granted', 'denied' ou 'prompt' (inconnu = 'prompt'). */
+async function geolocationState() {
+  try {
+    return (await navigator.permissions.query({ name: 'geolocation' })).state;
+  } catch {
+    return 'prompt';
+  }
+}
+
+/** Position actuelle arrondie à ~1 km, ou null (refus, erreur, délai). Une seule lecture. */
+function readRoundedPosition() {
+  const round = value => Number((Math.round(value / POSITION_STEP_DEG) * POSITION_STEP_DEG).toFixed(2));
+  return new Promise(resolve => {
+    const timer = setTimeout(() => resolve(null), POSITION_MAX_WAIT_MS);
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => { clearTimeout(timer); resolve({ lat: round(coords.latitude), lon: round(coords.longitude) }); },
+      () => { clearTimeout(timer); resolve(null); },
+      { enableHighAccuracy: false, timeout: POSITION_TIMEOUT_MS, maximumAge: 60_000 },
+    );
+  });
+}
+
+/** « En vol à 4 km » ou « Au sol à 2 km ». */
+function distanceText(vol) {
+  return `${vol.au_sol ? 'Au sol' : 'En vol'} à ${vol.distance_km} km`;
+}
+
+/** « Probablement le vol AFR12AB (Air France, Airbus A320) ». */
+function flightText(vol) {
+  const details = [vol.compagnie, vol.type].filter(Boolean).join(', ');
+  return vol.callsign
+    ? `Probablement le vol ${vol.callsign}${details ? ` (${details})` : ''}`
+    : `Probablement un ${vol.type}`;
+}
 
 // Délai maximum de l'analyse (Gemini peut réessayer côté serveur s'il est saturé)
 const ANALYSE_TIMEOUT_MS = 45_000;
@@ -275,6 +330,10 @@ export default function PhotoClient({ resume = false, loggedIn = false, catalogu
   // Prochaine clé de photo, et photos déjà réduites pour le Hangar (1024 px)
   const nextKeyRef = useRef(0);
   const storageBlobsRef = useRef(new Map());
+  // Position envoyée avec la photo (arrondie), et réponse à « Utiliser ta position ? »
+  const positionRef = useRef(null);
+  const askPositionRef = useRef(null);
+  const [skyChecked, setSkyChecked] = useState(false); // position obtenue : le ciel est consulté
   // Série et photo envoyée lues après l'analyse (fonction asynchrone) : les
   // scores de qualité ont pu arriver pendant l'attente
   const seriesRef = useRef(series);
@@ -335,10 +394,10 @@ export default function PhotoClient({ resume = false, loggedIn = false, catalogu
    * Ajoute des photos à la série (10 au plus) et lance leur analyse de
    * qualité. Renvoie les éléments ajoutés.
    */
-  function addFiles(files, current) {
+  function addFiles(files, current, fromCamera = false) {
     const accepted = files.filter(photoType);
     const room = MAX_SERIES - current.length;
-    const added = accepted.slice(0, Math.max(0, room)).map(file => ({ key: nextKeyRef.current++, file, quality: null }));
+    const added = accepted.slice(0, Math.max(0, room)).map(file => ({ key: nextKeyRef.current++, file, fromCamera, quality: null }));
 
     const messages = [];
     if (accepted.length < files.length) messages.push('Certains fichiers ne sont pas des photos prises en charge : ils ont été ignorés.');
@@ -351,12 +410,12 @@ export default function PhotoClient({ resume = false, loggedIn = false, catalogu
   }
 
   /** Nouvelles photos choisies depuis l'écran d'accueil : une nouvelle série commence. */
-  function startSeries(files) {
+  function startSeries(files, fromCamera = false) {
     resetResult();
     releaseSeries();
     setSentByUser(false);
     setAttemptId(newAttemptId());
-    const added = addFiles(files, []);
+    const added = addFiles(files, [], fromCamera);
 
     if (added.length === 0) {
       setError('Ce format de photo n’est pas pris en charge. Essaie avec une photo en JPEG.');
@@ -374,8 +433,8 @@ export default function PhotoClient({ resume = false, loggedIn = false, catalogu
   }
 
   /** Photos ajoutées depuis l'écran de choix ou le résultat (même avion). */
-  function appendFiles(files) {
-    addFiles(files, series);
+  function appendFiles(files, fromCamera = false) {
+    addFiles(files, series, fromCamera);
   }
 
   /** Efface le résultat de l'analyse précédente. */
@@ -409,9 +468,18 @@ export default function PhotoClient({ resume = false, loggedIn = false, catalogu
    */
   async function identifyItem(item) {
     resetResult();
-    setStep('loading');
     const controller = new AbortController();
     abortRef.current = controller;
+
+    // Position : au moment de l'envoi, une seule fois, jamais en continu
+    positionRef.current = null;
+    setSkyChecked(false);
+    if (canUsePosition(item)) {
+      positionRef.current = await askPosition();
+      if (controller.signal.aborted) return; // annulé pendant la demande
+      setSkyChecked(positionRef.current !== null);
+    }
+    setStep('loading');
 
     // Réduction : elle échoue quand le navigateur ne sait pas lire la photo
     // (HEIC hors Safari, par exemple) : ce n'est pas un problème de
@@ -434,6 +502,26 @@ export default function PhotoClient({ resume = false, loggedIn = false, catalogu
     await identify(compressed, controller);
   }
 
+  /**
+   * Position arrondie, ou null. Permission jamais demandée : on explique
+   * d'abord pourquoi (« Utiliser ta position ? ») ; refusée : on n'insiste pas.
+   */
+  async function askPosition() {
+    const state = await geolocationState();
+    if (state === 'denied') return null;
+    if (state !== 'granted') {
+      const accepted = await new Promise(resolve => {
+        askPositionRef.current = resolve;
+        setStep('locating');
+      });
+      askPositionRef.current = null;
+      if (!accepted) return null;
+    }
+    setSkyChecked(true);
+    setStep('loading');
+    return readRoundedPosition();
+  }
+
   /** Envoie la photo réduite à /api/identifier, avec un délai maximum. */
   async function identify(compressed, controller = new AbortController()) {
     abortRef.current = controller;
@@ -449,6 +537,11 @@ export default function PhotoClient({ resume = false, loggedIn = false, catalogu
       try {
         const formData = new FormData();
         formData.append('image', compressed, 'photo.jpg');
+        // Position arrondie (~1 km), seulement pour une photo prise à l'instant
+        if (positionRef.current) {
+          formData.append('lat', String(positionRef.current.lat));
+          formData.append('lon', String(positionRef.current.lon));
+        }
         response = await fetch('/api/identifier', {
           method: 'POST',
           body: formData,
@@ -508,13 +601,19 @@ export default function PhotoClient({ resume = false, loggedIn = false, catalogu
     const files = Array.from(e.target.files ?? []);
     e.target.value = ''; // permet de choisir à nouveau les mêmes photos
     if (files.length === 0) return;
+    // Appareil photo : photo prise à l'instant (sa position a un sens) ;
+    // galerie : la photo peut dater d'un autre jour
+    const fromCamera = e.target === cameraInputRef.current;
     // Depuis l'écran de choix ou le résultat : on complète la série
-    if (step === 'choosing' || step === 'result') appendFiles(files);
-    else startSeries(files);
+    if (step === 'choosing' || step === 'result') appendFiles(files, fromCamera);
+    else startSeries(files, fromCamera);
   }
 
   function restart() {
     abortRef.current?.abort();
+    askPositionRef.current?.(false); // « Utiliser ta position ? » ouvert : fermé
+    positionRef.current = null;
+    setSkyChecked(false);
     releaseSeries();
     resetResult();
     setNotice(null);
@@ -649,7 +748,11 @@ export default function PhotoClient({ resume = false, loggedIn = false, catalogu
         />
       )}
 
-      {step === 'loading' && <LoadingView preview={preview} onCancel={restart} />}
+      {step === 'locating' && (
+        <LocationView onAnswer={accepted => askPositionRef.current?.(accepted)} onCancel={restart} />
+      )}
+
+      {step === 'loading' && <LoadingView preview={preview} sky={skyChecked} onCancel={restart} />}
 
       {step === 'resume-failed' && <ResumeFailedView onRestart={restart} />}
 
@@ -830,7 +933,37 @@ function ProgressBar() {
   );
 }
 
-function LoadingView({ preview, onCancel }) {
+// ─── Étape 1c : « Utiliser ta position ? » ───────────────────────────────────
+
+function LocationView({ onAnswer, onCancel }) {
+  return (
+    <div className="flex flex-1 flex-col px-6 pt-8 pb-[max(2rem,env(safe-area-inset-bottom))]">
+      <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center">
+        <span className="flex h-16 w-16 items-center justify-center rounded-full bg-brand-blue-soft text-brand-blue">
+          <MapPinIcon className="h-8 w-8" />
+        </span>
+        <h1 className="typo-title-md text-ink">Utiliser ta position ?</h1>
+        <p className="typo-body text-ink-muted">
+          Pour reconnaître les avions qui passent au-dessus de toi. Elle sert seulement à cette
+          analyse, arrondie à 1 km, et n’est jamais enregistrée.
+        </p>
+      </div>
+      <div className="flex flex-col gap-2.5">
+        <button type="button" onClick={() => onAnswer(true)} className={PRIMARY_BUTTON}>
+          Utiliser ma position
+        </button>
+        <button type="button" onClick={() => onAnswer(false)} className={OUTLINE_BUTTON}>
+          Continuer sans
+        </button>
+        <button type="button" onClick={onCancel} className={TEXT_LINK}>
+          Annuler
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function LoadingView({ preview, sky = false, onCancel }) {
   return (
     <div className="flex flex-1 flex-col bg-brand-navy">
       {/* Photo de l'utilisateur avec le cadre de visée */}
@@ -846,7 +979,11 @@ function LoadingView({ preview, onCancel }) {
       {/* Panneau d'analyse */}
       <div className="flex flex-1 flex-col items-center gap-3 px-6 pt-8 pb-6 text-center" aria-live="polite">
         <h1 className="typo-title-lg text-on-brand">Analyse en cours…</h1>
-        <p className="text-sm text-on-brand/70">On compare ta photo aux avions du catalogue</p>
+        <p className="text-sm text-on-brand/70">
+          {sky
+            ? 'On regarde aussi les avions qui passent au-dessus de toi'
+            : 'On compare ta photo aux avions du catalogue'}
+        </p>
         <ProgressBar />
         <button
           type="button"
@@ -1056,6 +1193,8 @@ function AircraftResult({
   // Fiche du catalogue ou de Wikidata ; si elle manque, on affiche au moins
   // le nom donné par Gemini
   const [first] = result.candidats;
+  // Proposition d'origine de Gemini (avant le croisement avec le ciel)
+  const gemini = result.premier_gemini ?? first;
   const candidat = result.candidats.find(c => candidateKey(c) === aircraftId);
   const name = fiche?.name ?? candidat?.nom ?? aircraftId;
 
@@ -1097,10 +1236,11 @@ function AircraftResult({
       // l'avion retenu (aircraftId) est celui qui entre au Hangar
       identification: {
         level: result.niveau,
-        proposedName: first?.nom ?? null,
-        proposedId: isCatalogueId(first?.aircraft_id) ? first.aircraft_id : null,
+        // 1er candidat de Gemini AVANT le croisement avec le ciel
+        proposedName: gemini?.nom ?? null,
+        proposedId: isCatalogueId(gemini?.aircraft_id) ? gemini.aircraft_id : null,
         proposedIds,
-        confidence: first?.confiance ?? null,   // 0–100, converti à l'enregistrement
+        confidence: gemini?.confiance ?? null,  // 0–100, sans la hausse du ciel, converti à l'enregistrement
       },
     });
 
@@ -1191,6 +1331,7 @@ function AircraftResult({
           </p>
           {/* Niveau atteint par l'analyse, toujours affiché */}
           <p className="typo-body-sm text-ink-muted">{levelText(result)}</p>
+          {candidat?.vol && <SkyLine vol={candidat.vol} confirmed={candidat.source !== 'ciel'} />}
 
           {fiche?.rarity && (
             <div>
@@ -1448,6 +1589,8 @@ function QuotaView() {
 function CandidatesView({ preview, result, catalogue, rejectedId, onChoose, onBack, onRestart }) {
   const correcting = Boolean(rejectedId);
   const candidats = result.candidats.filter(c => candidateKey(c) !== rejectedId);
+  // Fiche légère du catalogue : pour les avions proposés par le ciel
+  const catalogueById = new Map(catalogue.map(aircraft => [aircraft.id, aircraft]));
   // Rien à proposer : la recherche s'ouvre directement
   const [searching, setSearching] = useState(correcting || result.candidats.length === 0);
 
@@ -1488,14 +1631,22 @@ function CandidatesView({ preview, result, catalogue, rejectedId, onChoose, onBa
 
         {!correcting && <HintList result={result} />}
 
+        {result.ciel?.mode === 'proposition' && (
+          <p className="typo-body-sm text-ink">
+            Avions repérés en direct autour de toi au moment de la photo.
+            <span className="typo-credit block text-ink-muted">Vols : adsb.lol (ODbL)</span>
+          </p>
+        )}
+
         {candidats.length > 0 && (
           <ul className="flex flex-col gap-3.5">
             {candidats.map(candidat => (
               <li key={candidateKey(candidat)}>
                 <CandidateRow
                   name={result.fichesById?.[candidat.aircraft_id]?.name ?? candidat.nom}
-                  fiche={result.fichesById?.[candidat.aircraft_id]}
+                  fiche={result.fichesById?.[candidat.aircraft_id] ?? catalogueById.get(candidat.aircraft_id)}
                   percent={candidat.confiance}
+                  note={candidat.source === 'ciel' ? distanceText(candidat.vol) : null}
                   onChoose={() => onChoose(candidateKey(candidat))}
                 />
               </li>
@@ -1525,7 +1676,7 @@ function CandidatesView({ preview, result, catalogue, rejectedId, onChoose, onBa
  * Ligne d'un avion (composant « Ligne avion » du Figma), avec le
  * pourcentage de confiance de Gemini pour un candidat.
  */
-function CandidateRow({ name, fiche, percent = null, onChoose }) {
+function CandidateRow({ name, fiche, percent = null, note = null, onChoose }) {
   const details = [fiche?.manufacturer, CATEGORY_LABELS[fiche?.category]].filter(Boolean).join(' · ');
 
   return (
@@ -1543,7 +1694,9 @@ function CandidateRow({ name, fiche, percent = null, onChoose }) {
         <span className="typo-item-title truncate text-ink">{name}</span>
         {details && <span className="truncate text-xs text-ink-muted">{details}</span>}
       </span>
-      {percent !== null && (
+      {note ? (
+        <span className="typo-data shrink-0 text-ink-muted">{note}</span>
+      ) : percent !== null && (
         <span className="typo-data shrink-0 text-ink-muted">{percent} %</span>
       )}
       <ChevronRightIcon className="h-4.5 w-4.5 text-ink" />
@@ -1603,6 +1756,24 @@ function CatalogueSearch({ catalogue, onChoose }) {
           </p>
         )
       )}
+    </div>
+  );
+}
+
+/**
+ * Croisement avec le ciel en direct : « Confirmé par le ciel en direct » et
+ * le vol le plus proche, ou, pour un avion proposé par le ciel, sa distance.
+ * Source adsb.lol toujours citée (licence ODbL).
+ */
+function SkyLine({ vol, confirmed }) {
+  return (
+    <div className="flex flex-col gap-0.5 rounded-md bg-brand-blue-soft px-3.5 py-3">
+      <p className="typo-data flex items-center gap-1.5 text-success">
+        <CheckIcon className="h-4 w-4" />
+        {confirmed ? 'Confirmé par le ciel en direct' : 'Repéré par le ciel en direct'}
+      </p>
+      <p className="typo-body-sm text-ink">{flightText(vol)} · {distanceText(vol)}</p>
+      <p className="typo-credit text-ink-muted">Vols : adsb.lol (ODbL)</p>
     </div>
   );
 }
