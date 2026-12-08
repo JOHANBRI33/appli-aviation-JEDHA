@@ -25,11 +25,15 @@
  * Si l'utilisateur a demandé moins d'animations (réglage du téléphone), les
  * nuages restent immobiles ; les nuages lointains et les avions n'apparaissent pas.
  *
+ * Prop scene="aerodrome" (écran Mon Hangar) : ajoute un décor au sol
+ * (hangars, tour de contrôle, piste : AerodromeScene), devant les nuages.
+ *
  * Le ciel est en position fixe, derrière le contenu : il ne bouge pas quand on
  * fait défiler la page.
  */
 
 import SkyFlyers from './SkyFlyers';
+import AerodromeScene from './AerodromeScene';
 
 /*
  * Nuages posés sur l'écran. Positions et tailles en vw (1vw = 1 % de la
@@ -61,7 +65,7 @@ const FAR_CLOUDS = [
   { top: 62, width: 110, duration: 85, delay: -45, opacity: 0.35 },
 ];
 
-export default function SkyBackground() {
+export default function SkyBackground({ scene = null }) {
   return (
     <div aria-hidden="true" className="bg-sky pointer-events-none fixed inset-0 -z-10 overflow-hidden">
       {/* Petits nuages lointains, flous */}
@@ -106,6 +110,9 @@ export default function SkyBackground() {
           }}
         />
       ))}
+
+      {/* Décor au sol, devant les nuages (écran Mon Hangar) */}
+      {scene === 'aerodrome' && <AerodromeScene />}
     </div>
   );
 }

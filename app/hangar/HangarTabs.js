@@ -27,6 +27,7 @@
  *   seen        {object[]}  avions vus en vrai : { aircraft, photoUrl }
  *                           (photoUrl : adresse signée de la photo, ou null)
  *   collection  {object[]}  avions ajoutés depuis une fiche : { aircraft, photoUrl: null }
+ *   afterTabs   {ReactNode} affiché juste sous les onglets (barre « Catalogue » de la page)
  */
 
 import { useState } from 'react';
@@ -50,7 +51,7 @@ const byName = (a, b) => compareFr(a.aircraft.name, b.aircraft.name);
 
 const UNKNOWN_MANUFACTURER = 'Constructeur inconnu';
 
-export default function HangarTabs({ seen, collection }) {
+export default function HangarTabs({ seen, collection, afterTabs = null }) {
   const [tab, setTab] = useState('seen');
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState('recent');
@@ -95,6 +96,8 @@ export default function HangarTabs({ seen, collection }) {
           );
         })}
       </div>
+
+      {afterTabs}
 
       <div id="hangar-grille" role="tabpanel" aria-labelledby={`onglet-${tab}`} className="flex flex-col gap-4.5">
         {/* Explication de l'onglet Collection (écran 08) */}
