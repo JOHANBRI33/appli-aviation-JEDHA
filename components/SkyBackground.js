@@ -25,6 +25,9 @@
  * Si l'utilisateur a demandé moins d'animations (réglage du téléphone), les
  * nuages restent immobiles ; les nuages lointains et les avions n'apparaissent pas.
  *
+ * Prop flyers={false} : pas d'avions qui passent (écran Calendrier, qui a sa
+ * propre voltige, AirshowSky).
+ *
  * Prop scene="aerodrome" (écran Mon Hangar) : ajoute un décor au sol
  * (hangars, tour de contrôle, piste : AerodromeScene), devant les nuages.
  *
@@ -65,7 +68,7 @@ const FAR_CLOUDS = [
   { top: 62, width: 110, duration: 85, delay: -45, opacity: 0.35 },
 ];
 
-export default function SkyBackground({ scene = null }) {
+export default function SkyBackground({ scene = null, flyers = true }) {
   return (
     <div aria-hidden="true" className="bg-sky pointer-events-none fixed inset-0 -z-10 overflow-hidden">
       {/* Petits nuages lointains, flous */}
@@ -86,7 +89,7 @@ export default function SkyBackground({ scene = null }) {
         </div>
       ))}
 
-      <SkyFlyers />
+      {flyers && <SkyFlyers />}
 
       {/* Nuages, du plus loin au plus proche */}
       {CLOUDS.map((cloud, index) => (
