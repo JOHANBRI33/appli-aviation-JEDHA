@@ -332,6 +332,7 @@ APK généré avec [PWABuilder](https://www.pwabuilder.com) à partir de https:/
 - Anti-triche, points (décision du 07/12/2026) : `proposed_aircraft_ids` est écrit depuis le navigateur ; une écriture directe dans l'API Supabase peut l'omettre (NULL → points) ou y mettre l'avion de son choix. Deux chantiers :
   - migration 013 (la 012 est prise par `capture_photos`) : trigger qui force `proposed_aircraft_ids = '{}'` à l'INSERT d'une capture `seen` quand la liste est absente (les captures d'avant la 011 gardent leurs points) ;
   - écriture des captures `seen` côté serveur : `/api/identifier` signe son résultat (candidats rattachés au catalogue), une Server Action vérifie la signature et écrit `proposed_*` elle-même, au lieu du navigateur (`lib/enregistrer-capture.js`).
+- Niveau catégorie : l'utilisateur peut choisir l'avion le plus rare parmi les vols proposés.
 
 ## Hors périmètre du MVP
 
