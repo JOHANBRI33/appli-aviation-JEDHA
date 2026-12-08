@@ -10,20 +10,21 @@
  * cartes du Hangar passent devant et restent lisibles. Rien ne bouge.
  * Utilisé par SkyBackground (prop scene="aerodrome"), jamais seul.
  *
- * Sur téléphone, le sol continue sous la barre de navigation du bas (86 px) ;
- * sur ordinateur (lg), il s'arrête au bas de l'écran.
+ * La scène est posée à mi-hauteur de l'écran (au niveau des badges quand on
+ * ouvre le Hangar) ; le sol remplit ensuite tout le bas de l'écran, sous la
+ * barre de navigation comprise.
  */
 
 export default function AerodromeScene() {
   return (
-    <div className="absolute inset-x-0 bottom-0 flex flex-col">
+    <div className="absolute inset-x-0 top-[40vh] bottom-0 flex flex-col">
       <svg
         viewBox="0 0 390 170"
         preserveAspectRatio="xMidYMax meet"
-        className="h-44 w-full text-brand-navy lg:h-56"
+        className="h-44 w-full shrink-0 text-brand-navy lg:h-56"
         fill="currentColor"
       >
-        <g opacity="0.16">
+        <g opacity="0.22">
           {/* Hangar arrondi, portes ouvertes */}
           <path d="M14 170 V112 A68 52 0 0 1 150 112 V170 Z" />
           {/* Tour de contrôle : socle, fût, cabine vitrée, antenne */}
@@ -50,7 +51,7 @@ export default function AerodromeScene() {
         </g>
 
         {/* Avion rangé dans le hangar pointu, et petit avion devant le hangar arrondi */}
-        <g opacity="0.22">
+        <g opacity="0.3">
           <path d="M312 158 C326 156 346 156 356 158 C360 159 362 161 362 162 C360 163 356 164 350 164 L318 164 Z" />
           <path d="M312 158 L308 149 L314 149 L322 158 Z" />
           <rect x="330" y="160" width="20" height="2.5" rx="1.2" />
@@ -60,8 +61,8 @@ export default function AerodromeScene() {
         </g>
       </svg>
 
-      {/* Sol et piste : bande pleine avec les tirets de la piste */}
-      <div className="relative h-5 bg-brand-navy/15">
+      {/* Sol et piste : bande avec les tirets de la piste, puis le sol jusqu'en bas */}
+      <div className="relative h-5 shrink-0 bg-brand-navy/15">
         <span
           className="absolute inset-x-0 top-1/2 h-[3px] -translate-y-1/2 opacity-70"
           style={{
@@ -69,8 +70,7 @@ export default function AerodromeScene() {
           }}
         />
       </div>
-      {/* Le sol continue sous la barre de navigation du bas (téléphone) */}
-      <div className="h-[86px] bg-brand-navy/15 lg:hidden" />
+      <div className="flex-1 bg-brand-navy/10" />
     </div>
   );
 }
