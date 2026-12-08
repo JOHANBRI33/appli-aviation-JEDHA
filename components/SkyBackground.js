@@ -20,7 +20,9 @@
  *   3. les avions et les oiseaux qui passent (SkyFlyers) ;
  *   4. des nuages moyens, plus petits et plus pâles ;
  *   5. de grands nuages nets, devant.
- * Les couches 4 et 5 dérivent doucement de gauche à droite et retour.
+ * Les couches 4 et 5 dérivent de gauche à droite et retour, en montant un peu
+ * et en gonflant légèrement à mi-chemin ; les grands nuages, plus proches,
+ * bougent plus et plus vite.
  *
  * Si l'utilisateur a demandé moins d'animations (réglage du téléphone), les
  * nuages restent immobiles ; les nuages lointains et les avions n'apparaissent pas.
@@ -42,18 +44,20 @@ import AerodromeScene from './AerodromeScene';
  * Nuages posés sur l'écran. Positions et tailles en vw (1vw = 1 % de la
  * largeur de l'écran) pour garder la même composition sur tous les téléphones.
  * img : numéro du dessin (1 à 4) ; opacity : plus loin = plus pâle ;
- * blur : flou en px (nuages lointains) ; drift : dérive (px) ; duration : s.
+ * blur : flou en px (nuages lointains) ; drift : dérive de côté (px) ;
+ * rise : montée au milieu du trajet (px) ; grow : le nuage gonfle un peu
+ * (1.05 = 5 % plus grand) ; duration : durée d'un aller (s).
  * Classés du plus loin au plus proche (les derniers sont dessinés devant).
  */
 const CLOUDS = [
   // Nuages moyens, au loin
-  { img: 4, left: 59,  top: 5,   width: 38, opacity: 0.75, blur: 0, drift: 10, duration: 44 },
-  { img: 2, left: 40,  top: 64,  width: 50, opacity: 0.6,  blur: 0, drift: 12, duration: 50 },
-  { img: 1, left: 46,  top: 120, width: 56, opacity: 0.55, blur: 0, drift: 10, duration: 46 },
-  // Grands nuages, devant
-  { img: 1, left: -15, top: 10,  width: 77, opacity: 1,    blur: 0, drift: 14, duration: 38 },
-  { img: 3, left: 44,  top: 36,  width: 70, opacity: 0.97, blur: 0, drift: 18, duration: 31 },
-  { img: 2, left: -13, top: 90,  width: 60, opacity: 0.85, blur: 0, drift: 12, duration: 42 },
+  { img: 4, left: 59,  top: 5,   width: 38, opacity: 0.75, blur: 0, drift: 20, rise: 3, grow: 1.02, duration: 40 },
+  { img: 2, left: 40,  top: 64,  width: 50, opacity: 0.6,  blur: 0, drift: 24, rise: 4, grow: 1.02, duration: 46 },
+  { img: 1, left: 46,  top: 120, width: 56, opacity: 0.55, blur: 0, drift: 20, rise: 3, grow: 1.02, duration: 42 },
+  // Grands nuages, devant : ils bougent plus (plus proches, donc plus vite)
+  { img: 1, left: -15, top: 10,  width: 77, opacity: 1,    blur: 0, drift: 60, rise: 10, grow: 1.05, duration: 26 },
+  { img: 3, left: 44,  top: 36,  width: 70, opacity: 0.97, blur: 0, drift: 70, rise: 12, grow: 1.06, duration: 22 },
+  { img: 2, left: -13, top: 90,  width: 60, opacity: 0.85, blur: 0, drift: 50, rise: 8,  grow: 1.04, duration: 30 },
 ];
 
 /*
@@ -107,6 +111,8 @@ export default function SkyBackground({ scene = null, flyers = true }) {
             opacity: cloud.opacity,
             filter: cloud.blur ? `blur(${cloud.blur}px)` : undefined,
             '--drift': `${cloud.drift}px`,
+            '--rise': `${cloud.rise}px`,
+            '--grow': cloud.grow,
             animationDuration: `${cloud.duration}s`,
             // Départs décalés : les nuages ne bougent pas tous ensemble.
             animationDelay: `-${index * 7}s`,
