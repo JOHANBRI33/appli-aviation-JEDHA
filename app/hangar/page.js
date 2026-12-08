@@ -6,8 +6,8 @@
  *   2. progression du catalogue (modèles différents dans le Hangar / catalogue)
  *   3. « Mes badges par rareté » : un badge ailé par niveau (Bronze → Légendaire)
  *      et le nombre d'avions vus en vrai de ce niveau ; estompé si aucun
- *   4. onglets « Vus en vrai » / « Collection » et grille de vignettes
- *      (composant client HangarTabs)
+ *   4. onglets « Vus en vrai » / « Collection », recherche, tri et grille de
+ *      vignettes (composant client HangarTabs)
  *
  * Le nom, le constructeur et la rareté des avions viennent de la table
  * `aircraft` (catalogue public, en cache). Les captures et le pseudo sont lus
