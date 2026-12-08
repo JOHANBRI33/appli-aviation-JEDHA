@@ -476,3 +476,18 @@
     transition: none;
   }
 }
+
+/* Texte qui défile dans le verso de la carte à collectionner (CollectibleCard) :
+   barre de défilement fine et blanche, et fondu en bas pour montrer qu'il y a
+   une suite. */
+@utility card-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--color-on-brand) 55%, transparent) transparent;
+  mask-image: linear-gradient(to bottom, black 82%, transparent);
+  -webkit-mask-image: linear-gradient(to bottom, black 82%, transparent);
+  &::-webkit-scrollbar { width: 4px; }
+  &::-webkit-scrollbar-thumb {
+    border-radius: 9999px;
+    background-color: color-mix(in srgb, var(--color-on-brand) 55%, transparent);
+  }
+}
