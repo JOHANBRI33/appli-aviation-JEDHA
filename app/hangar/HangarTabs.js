@@ -89,7 +89,10 @@ export default function HangarTabs({ seen, collection, afterTabs = null }) {
               aria-controls="hangar-grille"
               onClick={() => setTab(id)}
               className={`min-h-11 flex-1 rounded-[11px] text-sm
-                          ${active ? 'bg-surface-raised font-semibold text-ink shadow-tab' : 'font-medium text-ink-muted'}`}
+                          ${active
+                            // Onglet actif en bleu (charte : brand-blue = onglet actif), bien visible sur le ciel
+                            ? 'bg-brand-blue font-semibold text-on-brand shadow-tab'
+                            : 'font-medium text-ink'}`}
             >
               {label}
             </button>
