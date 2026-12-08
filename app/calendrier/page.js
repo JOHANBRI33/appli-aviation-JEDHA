@@ -39,7 +39,7 @@ export default async function CalendrierPage() {
 
   return (
     <main className="relative mx-auto flex w-full max-w-md flex-1 flex-col px-6 pt-3 pb-8 lg:max-w-3xl lg:pt-8">
-      <SkyBackground />
+      <SkyBackground flyers={false} />
       {/* Meeting aérien dans le ciel : looping, patrouille, croisement */}
       <AirshowSky />
 
