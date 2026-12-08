@@ -7,7 +7,7 @@
  * d'analyse de la photo.
  *
  * Nuages réalistes (cumulus) : 4 dessins dans public/nuages/nuage-1.svg à
- * nuage-4.svg. Chaque dessin est un groupe de bosses déformées par un filtre
+ * nuage-4.svg, plus nuage-5.svg, un nuage plat sans tour (petits nuages lointains). Chaque dessin est un groupe de bosses déformées par un filtre
  * SVG (feTurbulence + feDisplacementMap, bords effilochés), blanc éclatant en
  * haut et gris-bleu en dessous. Ils sont affichés en <img> : le navigateur
  * calcule le filtre une seule fois, puis les nuages bougent avec de simples
@@ -89,7 +89,7 @@ export default function SkyBackground({ scene = null, flyers = true }) {
           }}
         >
           {/* eslint-disable-next-line @next/next/no-img-element -- décor SVG local, pas besoin de next/image */}
-          <img src="/nuages/nuage-4.svg" alt="" className="h-auto w-full blur-[0.5px]" draggable={false} />
+          <img src="/nuages/nuage-5.svg" alt="" className="h-auto w-full blur-[0.5px]" draggable={false} />
         </div>
       ))}
 
