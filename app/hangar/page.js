@@ -6,6 +6,10 @@
  *   2. progression du catalogue (modèles différents dans le Hangar / catalogue)
  *   3. « Mes badges par rareté » : un badge ailé par niveau (Bronze → Légendaire)
  *      et le nombre d'avions vus en vrai de ce niveau ; estompé si aucun
+ *
+ * À l'ouverture : les points et les avions vus défilent (CountUp), la barre
+ * du catalogue se remplit et les badges obtenus arrivent avec un reflet
+ * (ShinyBadge). Rien ne bouge si l'utilisateur a demandé moins d'animations.
  *   4. onglets « Vus en vrai » / « Collection », recherche, tri et grille de
  *      vignettes (composant client HangarTabs)
  *
@@ -25,7 +29,8 @@ import { cacheLife } from 'next/cache';
 import { createClient } from '@supabase/supabase-js';
 import SkyBackground from '@/components/SkyBackground';
 import BackButton from '@/components/BackButton';
-import RarityBadge from '@/components/RarityBadge';
+import ShinyBadge from '@/components/ShinyBadge';
+import CountUp from '@/components/CountUp';
 import { capturePoints, earnsPoints, RARITY_LEVELS } from '@/lib/points';
 import { CameraIcon, TrophyIcon, WarehouseIcon } from '@/components/icons';
 import { requireProfile } from '@/lib/auth';
@@ -187,13 +192,12 @@ function EmptyHangar({ pseudo }) {
 
 // ─── Blocs de l'en-tête ──────────────────────────────────────────────────────
 
-const numberFr = new Intl.NumberFormat('fr-FR');
-
 function Score({ points, seenCount, levelsEarned, levelsTotal }) {
+  // Points et avions vus défilent de 0 jusqu'à leur valeur (CountUp)
   const items = [
-    { value: numberFr.format(points),            label: 'points' },
-    { value: seenCount,                          label: 'vus en vrai' },
-    { value: `${levelsEarned} / ${levelsTotal}`, label: 'badges' },
+    { value: <CountUp value={points} />,                     label: 'points' },
+    { value: <CountUp value={seenCount} duration={900} />,   label: 'vus en vrai' },
+    { value: `${levelsEarned} / ${levelsTotal}`,             label: 'badges' },
   ];
 
   return (
@@ -227,7 +231,8 @@ function CatalogueProgress({ owned, total }) {
         aria-valuenow={owned}
         className="h-2 overflow-hidden rounded-full bg-line"
       >
-        <div className="h-full rounded-full bg-brand-blue" style={{ width: `${percent}%` }} />
+        {/* Se remplit depuis 0 à l'ouverture du Hangar (motion-safe:animate-bar-fill) */}
+        <div className="h-full rounded-full bg-brand-blue motion-safe:animate-bar-fill" style={{ width: `${percent}%` }} />
       </div>
     </div>
   );
@@ -238,11 +243,20 @@ function BadgesByRarity({ counts }) {
     <section className="flex flex-col gap-2.5">
       <h2 className="typo-title-md text-ink">Mes badges par rareté</h2>
       <ul className="flex justify-between">
-        {Object.entries(RARITY_LEVELS).map(([rarity, level]) => {
+        {Object.entries(RARITY_LEVELS).map(([rarity, level], index) => {
           const count = counts[rarity];
           return (
             <li key={rarity} className="flex flex-col items-center">
-              <RarityBadge rarity={Number(rarity)} width={60} muted={count === 0} decorative />
+              {/* Badge obtenu : il arrive et brille, l'un après l'autre */}
+              <ShinyBadge
+                rarity={Number(rarity)}
+                width={60}
+                muted={count === 0}
+                decorative
+                pop={count > 0}
+                shine={count > 0}
+                delay={300 + index * 150}
+              />
               <span className="font-display text-[22px] leading-5.5 font-bold text-ink">×{count}</span>
               <span className="font-mono text-[9px] font-medium tracking-wide text-ink-muted uppercase">{level.label}</span>
               {/* Phrase complète pour le lecteur d'écran */}

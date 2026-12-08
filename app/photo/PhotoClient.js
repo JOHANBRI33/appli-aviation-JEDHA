@@ -58,9 +58,11 @@ import imageCompression from 'browser-image-compression';
 import SkyBackground from '@/components/SkyBackground';
 import BackButton from '@/components/BackButton';
 import RarityTag from '@/components/RarityTag';
-import RarityBadge from '@/components/RarityBadge';
 import { MapPinIcon } from '@/components/icons';
 import { pointsForRarity } from '@/lib/points';
+import ShinyBadge from '@/components/ShinyBadge';
+import CountUp from '@/components/CountUp';
+import Confetti from '@/components/Confetti';
 import { loginUrl } from '@/lib/redirection';
 import { MAX_PHOTOS_PER_CAPTURE, newAttemptId, saveSeenCapture } from '@/lib/enregistrer-capture';
 import { analysePhoto, sharpestIndex } from '@/lib/qualite-photo';
@@ -769,6 +771,44 @@ function ViewfinderCorners() {
 }
 
 /**
+ * Radar posé sur la photo pendant l'analyse : trois cercles, une croix, un
+ * faisceau qui tourne (classe radar-beam) et trois échos qui clignotent.
+ * Décor seulement (aria-hidden) ; immobile si l'utilisateur a demandé moins
+ * d'animations (motion-safe:).
+ */
+const RADAR_BLIPS = [
+  { top: '28%', left: '64%', delay: '0.5s' },
+  { top: '62%', left: '30%', delay: '1.3s' },
+  { top: '70%', left: '72%', delay: '1.9s' },
+];
+
+function RadarSweep() {
+  return (
+    <div
+      aria-hidden="true"
+      className="absolute left-1/2 top-1/2 h-60 w-60 -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-full
+                 border border-brand-cyan/60 bg-brand-navy/25"
+    >
+      {/* Cercles et croix du radar */}
+      <span className="absolute inset-[16%] rounded-full border border-brand-cyan/40" />
+      <span className="absolute inset-[33%] rounded-full border border-brand-cyan/40" />
+      <span className="absolute inset-x-0 top-1/2 h-px bg-brand-cyan/30" />
+      <span className="absolute inset-y-0 left-1/2 w-px bg-brand-cyan/30" />
+      {/* Faisceau qui tourne */}
+      <span className="radar-beam absolute inset-0 rounded-full motion-safe:animate-radar-sweep" />
+      {/* Échos */}
+      {RADAR_BLIPS.map(({ top, left, delay }) => (
+        <span
+          key={top}
+          className="absolute h-2 w-2 rounded-full bg-brand-cyan opacity-0 motion-safe:animate-radar-blip"
+          style={{ top, left, animationDelay: delay }}
+        />
+      ))}
+    </div>
+  );
+}
+
+/**
  * Barre de progression : la durée réelle de l'analyse n'est pas connue,
  * la barre avance donc doucement jusqu'à 90 % puis attend la réponse.
  */
@@ -799,6 +839,7 @@ function LoadingView({ preview, onCancel }) {
           // eslint-disable-next-line @next/next/no-img-element -- URL blob locale, next/image ne gère pas blob:
           <img src={preview} alt="Ta photo" className="h-full w-full object-cover" />
         )}
+        <RadarSweep />
         <ViewfinderCorners />
       </div>
 
@@ -1272,6 +1313,9 @@ function AircraftResult({
 // ─── Étape 3c : ajouté au Hangar (ou déjà dedans) ────────────────────────────
 
 /**
+ * Avion ajouté avec des points : confettis, badge qui arrive avec un reflet
+ * (ShinyBadge) et « +50 » qui défile (CountUp).
+ *
  * points = nombre de points gagnés (« +50 pts », en orange récompense),
  * ou null si l'avion était déjà vu en vrai : on garde la première photo et
  * l'utilisateur ne gagne rien de plus (lien vers sa carte).
@@ -1283,8 +1327,16 @@ function SavedView({ aircraftId, name, rarity, points, earnsPoints, galleryCount
   return (
     <div className="flex flex-1 flex-col px-6 pt-8 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
       <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center" aria-live="polite">
+        {/* Fête : confettis, badge qui arrive avec un reflet, points qui défilent */}
+        {added && earnsPoints && <Confetti />}
         {/* Avion à 0 point : pas de badge gagné, badge estompé */}
-        <RarityBadge rarity={rarity} width={96} muted={added && !earnsPoints} />
+        <ShinyBadge
+          rarity={rarity}
+          width={96}
+          muted={added && !earnsPoints}
+          pop={added}
+          shine={added && earnsPoints}
+        />
         {added && !earnsPoints ? (
           <>
             <h1 className="typo-title-md text-ink">Ajouté à ton Hangar</h1>
@@ -1294,7 +1346,9 @@ function SavedView({ aircraftId, name, rarity, points, earnsPoints, galleryCount
           </>
         ) : added ? (
           <>
-            <p className="typo-display-reward text-reward">+{points}</p>
+            <p className="typo-display-reward text-reward motion-safe:animate-reward-pop">
+              +<CountUp value={points} duration={1000} delay={400} />
+            </p>
             <h1 className="typo-title-md text-ink">
               Ajouté à ton Hangar · <span className="text-reward-text">+{points} pts</span>
             </h1>
