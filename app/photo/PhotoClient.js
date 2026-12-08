@@ -157,10 +157,10 @@ const CATEGORY_LABELS = {
 // Boutons du Figma (composant « Bouton ») : 54 px de haut, rayon 14 px
 const PRIMARY_BUTTON =
   'typo-label flex h-[54px] w-full items-center justify-center gap-2 rounded-md ' +
-  'bg-brand-blue px-5 text-on-brand active:bg-brand-blue-strong';
+  'bg-brand-blue px-5 text-on-brand active:bg-brand-blue-strong btn-press btn-shine';
 const OUTLINE_BUTTON =
   'typo-label flex h-[54px] w-full items-center justify-center gap-2 rounded-md ' +
-  'border-[1.5px] border-line bg-surface-raised px-5 text-ink active:bg-brand-blue-soft';
+  'border-[1.5px] border-line bg-surface-raised px-5 text-ink btn-press btn-fill';
 const TEXT_LINK =
   'flex min-h-11 items-center justify-center text-sm font-semibold text-brand-blue';
 

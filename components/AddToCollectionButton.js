@@ -29,7 +29,7 @@ export default function AddToCollectionButton({ aircraftId }) {
         type="submit"
         disabled={pending}
         className="typo-label flex min-h-13.5 w-full items-center justify-center gap-2 rounded-md
-                   bg-brand-blue px-5 text-on-brand active:bg-brand-blue-strong disabled:opacity-60"
+                   bg-brand-blue px-5 text-on-brand active:bg-brand-blue-strong disabled:opacity-60 btn-press btn-shine"
       >
         <PlusIcon className="h-5 w-5" />
         {pending ? 'Ajout…' : 'Ajouter à ma collection'}

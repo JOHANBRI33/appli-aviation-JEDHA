@@ -200,16 +200,16 @@ function HomeView({ pseudo = null, avatar = null, photoUrl = null, points = null
         <Link
           href="/photo"
           className="flex items-center gap-3.5 rounded-lg bg-brand-blue px-[18px] py-[22px]
-                     text-on-brand active:bg-brand-blue-strong lg:col-span-2"
+                     text-on-brand active:bg-brand-blue-strong lg:col-span-2 btn-press btn-shine btn-icon-move"
         >
           <span className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-md bg-brand-blue-strong">
-            <CameraIcon className="h-[26px] w-[26px]" />
+            <span data-move="tilt" className="inline-flex"><CameraIcon className="h-[26px] w-[26px]" /></span>
           </span>
           <span className="flex flex-1 flex-col gap-0.5">
             <span className="text-xl font-bold">Scanner un avion</span>
             <span className="typo-body-sm opacity-90">Prends-le en photo ou importe celle de ton appareil</span>
           </span>
-          <ChevronRightIcon className="h-5 w-5" />
+          <span data-move="forward" className="inline-flex"><ChevronRightIcon className="h-5 w-5" /></span>
         </Link>
 
         <ActionCard href="/hangar"     Icon={WarehouseIcon} title="Mon Hangar"           text={hangarText} />
@@ -251,16 +251,16 @@ function VisitorHome() {
       <Link
         href="/photo"
         className="flex items-center gap-3.5 rounded-lg bg-brand-blue px-[18px] py-[22px]
-                   text-on-brand active:bg-brand-blue-strong"
+                   text-on-brand active:bg-brand-blue-strong btn-press btn-shine btn-icon-move"
       >
         <span className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-md bg-brand-blue-strong">
-          <CameraIcon className="h-[26px] w-[26px]" />
+          <span data-move="tilt" className="inline-flex"><CameraIcon className="h-[26px] w-[26px]" /></span>
         </span>
         <span className="flex flex-1 flex-col gap-0.5">
           <span className="text-xl font-bold">Identifier un avion</span>
           <span className="typo-body-sm opacity-90">Sans compte : prends-le en photo ou importe la tienne</span>
         </span>
-        <ChevronRightIcon className="h-5 w-5" />
+        <span data-move="forward" className="inline-flex"><ChevronRightIcon className="h-5 w-5" /></span>
       </Link>
 
       <section aria-labelledby="comment-ca-marche" className="flex flex-col gap-3 pt-6">
@@ -313,7 +313,7 @@ function ActionCard({ href, Icon, title, text, className = '' }) {
     <Link
       href={href}
       className={`flex items-center gap-3.5 rounded-lg border border-line bg-surface-raised
-                  px-[18px] py-4 active:bg-brand-blue-soft ${className}`}
+                  px-[18px] py-4 btn-press btn-fill ${className}`}
     >
       <span className="flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-md bg-brand-blue-soft text-brand-blue">
         <Icon className="h-[22px] w-[22px]" />

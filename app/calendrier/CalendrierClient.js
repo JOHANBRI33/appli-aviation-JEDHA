@@ -193,7 +193,7 @@ function LiveBanner({ live }) {
       </div>
       <Link
         href="/photo"
-        className="typo-label flex h-11 shrink-0 items-center gap-2 rounded-md bg-brand-blue px-4 text-on-brand active:bg-brand-blue-strong"
+        className="typo-label flex h-11 shrink-0 items-center gap-2 rounded-md bg-brand-blue px-4 text-on-brand active:bg-brand-blue-strong btn-press"
       >
         <CameraIcon className="h-5 w-5" />
         Scanner
