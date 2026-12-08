@@ -6,9 +6,15 @@
  * Parcours « Scanner un avion » (Figma « Écrans MVP », écrans 03 à 05).
  * Étapes (variable `step`) :
  *   1. 'idle'    : choix entre appareil photo et galerie (fond ciel) ; sur
- *                  ordinateur, zone où glisser la photo d'un appareil photo
- *   2. 'loading' : écran 03 « Analyse en cours… » — la photo est réduite à
- *                  1024 px puis envoyée à /api/identifier ; bouton Annuler
+ *                  ordinateur, zone où glisser les photos d'un appareil photo.
+ *                  La galerie accepte plusieurs photos du même avion (10 au plus).
+ *   1b. 'choosing' : plusieurs photos → miniatures, badge « La plus nette »
+ *                  (netteté seule, lib/qualite-photo.js) et indices ; la plus
+ *                  nette est proposée, l'utilisateur peut en toucher une autre.
+ *                  Une seule photo (appareil photo) passe directement à 2.
+ *   2. 'loading' : écran 03 « Analyse en cours… » — la photo choisie est
+ *                  réduite à 1600 px puis envoyée à /api/identifier (une
+ *                  série = une seule analyse) ; bouton Annuler
  *   3. 'result'  : - 1er candidat ≥ 70 (sur 100) et niveau plus précis que
  *                    la catégorie → un seul modèle, avec ses indices
  *                  - sinon → « Je ne suis pas sûr » et les candidats avec
@@ -20,6 +26,8 @@
  *                    Seul un avion proposé par Gemini rapporte des points
  *                    (lib/points.js) ; un avion trouvé par la recherche
  *                    entre au Hangar avec 0 point.
+ *                  - « Mes photos » : photos gardées (1 à 5, réduites à
+ *                    1024 px) et couverture ; les autres ne sont jamais envoyées
  *   4. 'error'   : message d'erreur et bouton pour réessayer
  *   5. 'quota'   : un visiteur a atteint la limite d'analyses (lib/quota.js)
  *                  → « Crée un compte pour continuer à identifier des avions »
@@ -54,7 +62,8 @@ import RarityBadge from '@/components/RarityBadge';
 import { MapPinIcon } from '@/components/icons';
 import { pointsForRarity } from '@/lib/points';
 import { loginUrl } from '@/lib/redirection';
-import { newAttemptId, saveSeenCapture } from '@/lib/enregistrer-capture';
+import { MAX_PHOTOS_PER_CAPTURE, newAttemptId, saveSeenCapture } from '@/lib/enregistrer-capture';
+import { analysePhoto, sharpestIndex } from '@/lib/qualite-photo';
 import {
   candidateKey, isCatalogueId, isConfident, levelText, proposedCatalogueIds,
 } from '@/lib/niveaux-identification';
@@ -92,12 +101,23 @@ function writeLastPlace(place) {
   }
 }
 
-// Réduction de la photo côté navigateur avant envoi
-const COMPRESSION_OPTIONS = {
+// Réduction côté navigateur : 1600 px pour la photo envoyée à Gemini (plus
+// de détails pour reconnaître le modèle), 1024 px pour les photos gardées
+// dans le Hangar (Storage)
+const GEMINI_COMPRESSION = {
+  maxWidthOrHeight: 1600,
+  useWebWorker: true,
+  fileType: 'image/jpeg',
+};
+const STORAGE_COMPRESSION = {
   maxWidthOrHeight: 1024,
   useWebWorker: true,
   fileType: 'image/jpeg',
 };
+
+// Série : 10 photos au plus ; 5 gardées au plus (galerie, migration 012)
+const MAX_SERIES = 10;
+const MAX_KEPT = MAX_PHOTOS_PER_CAPTURE;
 
 const ACCEPTED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif'];
 
@@ -203,6 +223,14 @@ const ChevronLeftIcon = (props) => (
     <path d="m15 18-6-6 6-6" />
   </Icon>
 );
+const StarIcon = ({ filled = false, ...props }) => (
+  <Icon {...props}>
+    <path
+      fill={filled ? 'currentColor' : 'none'}
+      d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"
+    />
+  </Icon>
+);
 const SearchIcon = (props) => (
   <Icon {...props}>
     <path d="m21 21-4.34-4.34" />
@@ -210,16 +238,26 @@ const SearchIcon = (props) => (
   </Icon>
 );
 
-// ─── Écran principal ─────────────────────────────────────────────────────────
+/// ─── Écran principal ─────────────────────────────────────────────────────────
 
 export default function PhotoClient({ resume = false, loggedIn = false, catalogue = [] }) {
-  // 'idle' | 'loading' | 'result' | 'error' | 'quota' | 'resuming' | 'resume-failed'
+  // 'idle' | 'choosing' | 'loading' | 'result' | 'error' | 'quota' | 'resuming' | 'resume-failed'
   const [step, setStep]         = useState(resume ? 'resuming' : 'idle');
-  const [preview, setPreview]   = useState(null);   // URL blob de la photo de l'utilisateur
-  const [photo, setPhoto]       = useState(null);   // photo réduite (JPEG), envoyée au Hangar
-  const [attemptId, setAttemptId] = useState(null); // nom de la photo dans Storage, fixé une fois par photo
+  const [notice, setNotice]     = useState(null);   // message sur la série (photos ignorées…)
+
+  // Série de photos du même avion : { key, file, quality }. key ne change
+  // jamais (nom du fichier dans Storage : <attemptId>-<key>.jpg).
+  const [series, setSeries]     = useState([]);
+  const [sentKey, setSentKey]   = useState(null);   // photo envoyée à Gemini
+  const [sentByUser, setSentByUser] = useState(false); // l'utilisateur a touché une autre miniature
+  const [keptKeys, setKeptKeys] = useState([]);     // photos gardées (1 à 5)
+  const [coverKey, setCoverKey] = useState(null);   // photo de couverture
+  const [sentBlob, setSentBlob] = useState(null);   // photo réduite à 1600 px, gardée pour « Réessayer »
+  const [preview, setPreview]   = useState(null);   // URL blob de la photo envoyée
+  const [attemptId, setAttemptId] = useState(null); // fixé une fois par série (noms dans Storage)
   const [initialPlace, setInitialPlace] = useState(''); // lieu saisi avant une reconnexion
-  const [lastFile, setLastFile] = useState(null);   // pour le bouton « Réessayer »
+  const [resumeNotice, setResumeNotice] = useState(null); // reprise : photos perdues faute de place
+
   const [result, setResult]     = useState(null);   // réponse de /api/identifier
   const [chosenId, setChosenId] = useState(null);   // avion choisi par l'utilisateur (candidat ou recherche)
   const [correcting, setCorrecting] = useState(false); // « Ce n'est pas ça » ouvert
@@ -232,6 +270,17 @@ export default function PhotoClient({ resume = false, loggedIn = false, catalogu
   const galleryInputRef = useRef(null);
   // Permet d'annuler l'envoi en cours (bouton « Annuler » de l'analyse)
   const abortRef = useRef(null);
+  // Prochaine clé de photo, et photos déjà réduites pour le Hangar (1024 px)
+  const nextKeyRef = useRef(0);
+  const storageBlobsRef = useRef(new Map());
+  // Série et photo envoyée lues après l'analyse (fonction asynchrone) : les
+  // scores de qualité ont pu arriver pendant l'attente
+  const seriesRef = useRef(series);
+  const sentKeyRef = useRef(sentKey);
+  useEffect(() => {
+    seriesRef.current = series;
+    sentKeyRef.current = sentKey;
+  });
 
   // Photo gardée par un visiteur qui n'est jamais revenu : effacée après 24 h
   useEffect(() => {
@@ -253,48 +302,121 @@ export default function PhotoClient({ resume = false, loggedIn = false, catalogu
         setStep('resume-failed');
         return;
       }
-      setPhoto(pending.photo);
+      // Les photos gardées sont déjà réduites pour le Hangar
+      const items = pending.photos.map(({ key, blob }) => ({ key, file: blob, quality: null }));
+      for (const { key, blob } of pending.photos) storageBlobsRef.current.set(key, blob);
+      nextKeyRef.current = Math.max(...items.map(item => item.key)) + 1;
+      setSeries(items);
+      items.forEach(scoreItem);
+      setKeptKeys(items.map(item => item.key));
+      setCoverKey(pending.coverKey);
+      setSentKey(pending.coverKey);
+      setPreview(URL.createObjectURL(pending.photos.find(p => p.key === pending.coverKey).blob));
       setAttemptId(pending.attemptId ?? newAttemptId());
-      setPreview(URL.createObjectURL(pending.photo));
       setResult(pending.result);
       if (pending.chosenByUser) setChosenId(pending.aircraftId);
       setInitialPlace(pending.place ?? '');
       setAutoSave(pending.autoSave);
+      if (pending.partial) setResumeNotice('Il n’y avait pas assez de place pour garder toutes tes photos : seule ta photo de couverture a été conservée.');
       setStep('result');
     })();
     return () => { cancelled = true; };
   }, [resume]);
 
-  async function analyse(file) {
+  /** Calcule la qualité d'une photo (lib/qualite-photo.js) et la range dans la série. */
+  async function scoreItem(item) {
+    const quality = await analysePhoto(item.file);
+    setSeries(current => current.map(other => (other.key === item.key ? { ...other, quality } : other)));
+  }
+
+  /**
+   * Ajoute des photos à la série (10 au plus) et lance leur analyse de
+   * qualité. Renvoie les éléments ajoutés.
+   */
+  function addFiles(files, current) {
+    const accepted = files.filter(photoType);
+    const room = MAX_SERIES - current.length;
+    const added = accepted.slice(0, Math.max(0, room)).map(file => ({ key: nextKeyRef.current++, file, quality: null }));
+
+    const messages = [];
+    if (accepted.length < files.length) messages.push('Certains fichiers ne sont pas des photos prises en charge : ils ont été ignorés.');
+    if (accepted.length > room) messages.push(`${MAX_SERIES} photos au plus : les suivantes ont été ignorées.`);
+    setNotice(messages.join(' ') || null);
+
+    setSeries([...current, ...added]);
+    added.forEach(scoreItem);
+    return added;
+  }
+
+  /** Nouvelles photos choisies depuis l'écran d'accueil : une nouvelle série commence. */
+  function startSeries(files) {
+    resetResult();
+    releaseSeries();
+    setSentByUser(false);
+    setAttemptId(newAttemptId());
+    const added = addFiles(files, []);
+
+    if (added.length === 0) {
+      setError('Ce format de photo n’est pas pris en charge. Essaie avec une photo en JPEG.');
+      setStep('error');
+      return;
+    }
+    // Une seule photo (appareil photo) : analyse tout de suite, comme avant
+    if (added.length === 1) {
+      setSentKey(added[0].key);
+      identifyItem(added[0]);
+      return;
+    }
+    setSentKey(added[0].key);
+    setStep('choosing');
+  }
+
+  /** Photos ajoutées depuis l'écran de choix ou le résultat (même avion). */
+  function appendFiles(files) {
+    addFiles(files, series);
+  }
+
+  /** Efface le résultat de l'analyse précédente. */
+  function resetResult() {
     setError(null);
     setCanRetry(true);
     setAutoSave(false);
     setResult(null);
     setChosenId(null);
     setCorrecting(false);
-    setLastFile(file);
-    setPhoto(null);
     setInitialPlace('');
+    setResumeNotice(null);
+  }
 
-    if (!photoType(file)) {
-      setError('Ce format de photo n’est pas pris en charge. Essaie avec une photo en JPEG.');
-      setStep('error');
-      return;
-    }
-
-    if (preview) URL.revokeObjectURL(preview); // libère l'ancienne photo
+  /** Libère les miniatures et la photo envoyée de la série précédente. */
+  function releaseSeries() {
+    for (const item of series) if (item.quality?.thumbUrl) URL.revokeObjectURL(item.quality.thumbUrl);
+    if (preview) URL.revokeObjectURL(preview);
+    storageBlobsRef.current = new Map();
+    setSeries([]);
     setPreview(null);
-    setStep('loading');
+    setSentBlob(null);
+    setKeptKeys([]);
+    setCoverKey(null);
+    setSentKey(null);
+  }
 
+  /**
+   * Réduit la photo choisie à 1600 px et l'envoie à Gemini. Une série = une
+   * seule photo envoyée = une seule analyse dans le quota (lib/quota.js).
+   */
+  async function identifyItem(item) {
+    resetResult();
+    setStep('loading');
     const controller = new AbortController();
     abortRef.current = controller;
 
-    // 1. Réduction à 1024 px. Elle échoue quand le navigateur ne sait pas lire
-    //    la photo (HEIC hors Safari, par exemple) : ce n'est pas un problème
-    //    de connexion, on le dit clairement.
+    // Réduction : elle échoue quand le navigateur ne sait pas lire la photo
+    // (HEIC hors Safari, par exemple) : ce n'est pas un problème de
+    // connexion, on le dit clairement.
     let compressed;
     try {
-      compressed = await imageCompression(file, COMPRESSION_OPTIONS);
+      compressed = await imageCompression(item.file, GEMINI_COMPRESSION);
     } catch (err) {
       console.warn('Réduction de la photo impossible :', err);
       if (controller.signal.aborted) return;
@@ -304,14 +426,9 @@ export default function PhotoClient({ resume = false, loggedIn = false, catalogu
     }
     if (controller.signal.aborted) return; // annulé pendant la réduction
 
-    // Aperçu à partir de la photo réduite, en JPEG : il s'affiche même
-    // quand le navigateur ne sait pas afficher l'original (HEIC).
-    // La photo réduite reste en mémoire : « Réessayer » la renvoie sans
-    // repasser par l'appareil photo, et c'est elle qui ira dans le Hangar.
+    if (preview) URL.revokeObjectURL(preview);
     setPreview(URL.createObjectURL(compressed));
-    setPhoto(compressed);
-    setAttemptId(newAttemptId());
-
+    setSentBlob(compressed);
     await identify(compressed, controller);
   }
 
@@ -362,6 +479,13 @@ export default function PhotoClient({ resume = false, loggedIn = false, catalogu
         return;
       }
 
+      // Photos gardées par défaut : la plus nette, aussi en couverture
+      // (sinon la photo envoyée, si les scores ne sont pas encore prêts)
+      const current = seriesRef.current;
+      const sharpest = sharpestIndex(current);
+      const defaultKey = sharpest >= 0 ? current[sharpest].key : sentKeyRef.current;
+      setKeptKeys([defaultKey]);
+      setCoverKey(defaultKey);
       setResult(data);
       setStep('result');
     } finally {
@@ -371,26 +495,27 @@ export default function PhotoClient({ resume = false, loggedIn = false, catalogu
 
   /** « Réessayer » : renvoie la photo déjà réduite, sinon refait la réduction. */
   function retry() {
-    if (photo) identify(photo);
-    else if (lastFile) analyse(lastFile);
+    if (sentBlob) identify(sentBlob);
+    else {
+      const item = series.find(other => other.key === sentKey);
+      if (item) identifyItem(item);
+    }
   }
 
   function onFileChange(e) {
-    const file = e.target.files?.[0];
-    e.target.value = ''; // permet de choisir à nouveau la même photo
-    if (file) analyse(file);
+    const files = Array.from(e.target.files ?? []);
+    e.target.value = ''; // permet de choisir à nouveau les mêmes photos
+    if (files.length === 0) return;
+    // Depuis l'écran de choix ou le résultat : on complète la série
+    if (step === 'choosing' || step === 'result') appendFiles(files);
+    else startSeries(files);
   }
 
   function restart() {
     abortRef.current?.abort();
-    if (preview) URL.revokeObjectURL(preview);
-    setPreview(null);
-    setPhoto(null);
-    setInitialPlace('');
-    setResult(null);
-    setChosenId(null);
-    setCorrecting(false);
-    setError(null);
+    releaseSeries();
+    resetResult();
+    setNotice(null);
     setStep('idle');
   }
 
@@ -400,6 +525,59 @@ export default function PhotoClient({ resume = false, loggedIn = false, catalogu
     // Appelé dans le geste de l'utilisateur (clic) : le navigateur l'autorise
     cameraInputRef.current?.click();
   }
+
+  // Photo proposée à l'envoi : la plus nette, tant que l'utilisateur n'en a
+  // pas touché une autre
+  const best = sharpestIndex(series);
+  const bestKey = best >= 0 ? series[best].key : null;
+  const proposedSentKey = sentByUser ? sentKey : (bestKey ?? sentKey);
+
+  /** Photos à envoyer au Hangar : les photos gardées, réduites à 1024 px. */
+  async function prepareKeptPhotos() {
+    const photos = [];
+    for (const key of keptKeys) {
+      let blob = storageBlobsRef.current.get(key);
+      if (!blob) {
+        const item = series.find(other => other.key === key);
+        if (!item) continue;
+        blob = await imageCompression(item.file, STORAGE_COMPRESSION);
+        storageBlobsRef.current.set(key, blob);
+      }
+      photos.push({ key, blob });
+    }
+    return photos;
+  }
+
+  /** Coche ou décoche une photo gardée (1 à 5 ; la couverture suit). */
+  function toggleKept(key) {
+    if (keptKeys.includes(key)) {
+      if (keptKeys.length === 1) return;                 // au moins une photo
+      const next = keptKeys.filter(other => other !== key);
+      setKeptKeys(next);
+      if (coverKey === key) setCoverKey(next[0]);
+    } else if (keptKeys.length < MAX_KEPT) {
+      setKeptKeys([...keptKeys, key]);
+    }
+  }
+
+  /** Choisit la couverture parmi les photos gardées. */
+  function chooseCover(key) {
+    if (keptKeys.includes(key)) setCoverKey(key);
+  }
+
+  const photoChoice = {
+    items: series,
+    bestKey,
+    keptKeys,
+    coverKey,
+    canAddMore: series.length < MAX_SERIES,
+    notice,
+    resumeNotice,
+    toggleKept,
+    chooseCover,
+    onAdd: () => galleryInputRef.current?.click(),
+    prepare: prepareKeptPhotos,
+  };
 
   // Avion à afficher : celui choisi par l'utilisateur, sinon le 1er candidat
   // de Gemini s'il est sûr (isConfident). Sinon null → « Je ne suis pas sûr ».
@@ -422,7 +600,8 @@ export default function PhotoClient({ resume = false, loggedIn = false, catalogu
       {/* Fond ciel : partout sauf pendant l'analyse (écran bleu nuit) */}
       {step !== 'loading' && <SkyBackground />}
 
-      {/* Champs fichier masqués, ouverts par les boutons */}
+      {/* Champs fichier masqués, ouverts par les boutons. L'appareil photo
+          ne prend qu'une photo à la fois ; la galerie en accepte plusieurs. */}
       <input
         ref={cameraInputRef}
         type="file"
@@ -435,6 +614,7 @@ export default function PhotoClient({ resume = false, loggedIn = false, catalogu
         ref={galleryInputRef}
         type="file"
         accept="image/*"
+        multiple
         className="hidden"
         onChange={onFileChange}
       />
@@ -443,7 +623,27 @@ export default function PhotoClient({ resume = false, loggedIn = false, catalogu
         <IdleView
           onCamera={() => cameraInputRef.current?.click()}
           onGallery={() => galleryInputRef.current?.click()}
-          onDropFile={analyse}
+          onDropFiles={startSeries}
+        />
+      )}
+
+      {step === 'choosing' && (
+        <SeriesView
+          items={series}
+          bestKey={bestKey}
+          selectedKey={proposedSentKey}
+          notice={notice}
+          canAddMore={series.length < MAX_SERIES}
+          onSelect={key => { setSentKey(key); setSentByUser(true); }}
+          onAddCamera={() => cameraInputRef.current?.click()}
+          onAddGallery={() => galleryInputRef.current?.click()}
+          onIdentify={() => {
+            const item = series.find(other => other.key === proposedSentKey);
+            if (!item) return;
+            setSentKey(item.key);
+            identifyItem(item);
+          }}
+          onRestart={restart}
         />
       )}
 
@@ -456,7 +656,7 @@ export default function PhotoClient({ resume = false, loggedIn = false, catalogu
       {step === 'error' && (
         <ErrorView
           message={error}
-          onRetry={canRetry && (photo || (lastFile && photoType(lastFile))) ? retry : null}
+          onRetry={canRetry && (sentBlob || series.some(item => item.key === sentKey)) ? retry : null}
           onRestart={restart}
         />
       )}
@@ -466,7 +666,7 @@ export default function PhotoClient({ resume = false, loggedIn = false, catalogu
           <AircraftResult
             key={shownId}
             preview={preview}
-            photo={photo}
+            photoChoice={photoChoice}
             attemptId={attemptId}
             initialPlace={initialPlace}
             result={result}
@@ -497,16 +697,17 @@ export default function PhotoClient({ resume = false, loggedIn = false, catalogu
   );
 }
 
+
 // ─── Étape 1 : choix de la photo ─────────────────────────────────────────────
 
-function IdleView({ onCamera, onGallery, onDropFile }) {
+function IdleView({ onCamera, onGallery, onDropFiles }) {
   const [dragging, setDragging] = useState(false);
 
   function onDrop(event) {
     event.preventDefault();
     setDragging(false);
-    const file = event.dataTransfer.files?.[0];
-    if (file) onDropFile(file);
+    const files = Array.from(event.dataTransfer.files ?? []);
+    if (files.length > 0) onDropFiles(files);
   }
 
   return (
@@ -542,10 +743,10 @@ function IdleView({ onCamera, onGallery, onDropFile }) {
         <span className="flex h-16 w-16 items-center justify-center rounded-full bg-brand-blue-soft text-brand-blue">
           <ImageIcon className="h-8 w-8" />
         </span>
-        <p className="text-lg font-semibold text-ink">Glisse ici la photo de ton appareil photo</p>
+        <p className="text-lg font-semibold text-ink">Glisse ici les photos de ton appareil photo</p>
         <p className="typo-body-sm max-w-sm text-ink-muted">JPEG, PNG ou HEIC, depuis ta carte mémoire ou ton ordinateur.</p>
         <button type="button" onClick={onGallery} className={`${PRIMARY_BUTTON} max-w-xs`}>
-          Choisir une photo sur l’ordinateur
+          Choisir des photos sur l’ordinateur
         </button>
       </div>
     </div>
@@ -618,17 +819,194 @@ function LoadingView({ preview, onCancel }) {
   );
 }
 
+// ─── Étape 1b : plusieurs photos du même avion ──────────────────────────────
+
+/**
+ * Miniatures de la série. Aucune photo n'est écartée : la plus nette porte
+ * le badge « La plus nette » et est proposée à l'analyse, mais l'utilisateur
+ * peut en toucher une autre. Taille et exposition ne sont que des indices.
+ */
+function SeriesView({ items, bestKey, selectedKey, notice, canAddMore, onSelect, onAddCamera, onAddGallery, onIdentify, onRestart }) {
+  const selected = items.find(item => item.key === selectedKey);
+  const scoring = items.some(item => !item.quality);
+
+  return (
+    <div className="flex flex-1 flex-col">
+      <div className="flex flex-1 flex-col gap-5 px-6 pt-8 pb-4">
+        <div className="flex flex-col gap-1.5">
+          <h1 className="typo-title-lg text-ink">Tes photos</h1>
+          <p className="typo-body text-ink-muted">
+            Touche la photo à analyser. On te propose la plus nette, c’est toi qui choisis.
+          </p>
+        </div>
+
+        {notice && <p role="status" className="typo-body-sm rounded-md bg-brand-blue-soft px-3.5 py-3 text-ink">{notice}</p>}
+
+        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          {items.map(item => (
+            <li key={item.key}>
+              <button
+                type="button"
+                onClick={() => onSelect(item.key)}
+                aria-pressed={item.key === selectedKey}
+                className={`flex w-full flex-col gap-1.5 rounded-sm border-2 p-1 text-left ${
+                  item.key === selectedKey ? 'border-brand-blue bg-brand-blue-soft' : 'border-transparent'
+                }`}
+              >
+                <Thumb item={item} />
+                <QualityHints item={item} isBest={item.key === bestKey} />
+              </button>
+            </li>
+          ))}
+        </ul>
+
+        {canAddMore && (
+          <div className="flex gap-3">
+            <button type="button" onClick={onAddCamera} className={`${OUTLINE_BUTTON} lg:hidden`}>
+              <CameraIcon />
+              Une autre
+            </button>
+            <button type="button" onClick={onAddGallery} className={OUTLINE_BUTTON}>
+              <ImageIcon />
+              Ajouter
+            </button>
+          </div>
+        )}
+      </div>
+
+      <div className="sticky bottom-0 flex flex-col gap-2.5 border-t border-line bg-surface px-6 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+        <button
+          type="button"
+          onClick={onIdentify}
+          disabled={!selected || selected.quality?.readable === false}
+          className={`${PRIMARY_BUTTON} disabled:opacity-60`}
+        >
+          {scoring ? 'Mesure de la netteté…' : 'Identifier cet avion'}
+        </button>
+        <button type="button" onClick={onRestart} className={TEXT_LINK}>
+          Recommencer
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** Miniature d'une photo de la série (JPEG fabriqué par lib/qualite-photo.js). */
+function Thumb({ item, className = '' }) {
+  const q = item.quality;
+  if (q?.thumbUrl) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element -- URL blob locale, next/image ne gère pas blob:
+      <img src={q.thumbUrl} alt="" className={`aspect-4/3 w-full rounded-sm bg-surface-raised object-cover ${className}`} />
+    );
+  }
+  return (
+    <span className={`typo-body-sm flex aspect-4/3 w-full items-center justify-center rounded-sm bg-surface-raised px-2 text-center text-ink-muted ${className}`}>
+      {q ? 'Illisible par ce navigateur' : 'Analyse…'}
+    </span>
+  );
+}
+
+/** Badge « La plus nette » et indices (sombre, surexposée, avion petit). */
+function QualityHints({ item, isBest }) {
+  const q = item.quality;
+  if (!q?.readable) return null;
+  const hints = [];
+  if (q.exposure === 'dark') hints.push('Sombre');
+  if (q.exposure === 'bright') hints.push('Surexposée');
+  if (q.small) hints.push('Avion petit');
+  if (!isBest && hints.length === 0) return null;
+  return (
+    <span className="flex flex-wrap gap-1">
+      {isBest && (
+        <span className="typo-data rounded-full bg-success-soft px-2 py-0.5 text-success">La plus nette</span>
+      )}
+      {hints.map(hint => (
+        <span key={hint} className="typo-data rounded-full bg-surface-raised px-2 py-0.5 text-ink-muted">{hint}</span>
+      ))}
+    </span>
+  );
+}
+
+// ─── Mes photos : celles à garder et la couverture ──────────────────────────
+
+/**
+ * Après le résultat : l'utilisateur coche les photos à garder (1 à 5) et
+ * choisit sa couverture (étoile). Par défaut, la plus nette, en couverture.
+ * Les photos non cochées ne sont jamais envoyées.
+ */
+function KeepPhotos({ choice }) {
+  const { items, bestKey, keptKeys, coverKey, canAddMore, notice, resumeNotice, toggleKept, chooseCover, onAdd } = choice;
+  const full = keptKeys.length >= MAX_KEPT;
+
+  return (
+    <section aria-labelledby="mes-photos" className="flex flex-col gap-3">
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 id="mes-photos" className="typo-title-md text-ink">Mes photos</h2>
+        <span className="typo-data text-ink-muted">{keptKeys.length} / {MAX_KEPT} gardées</span>
+      </div>
+      {resumeNotice && <p role="status" className="typo-body-sm rounded-md bg-brand-blue-soft px-3.5 py-3 text-ink">{resumeNotice}</p>}
+      {notice && <p role="status" className="typo-body-sm rounded-md bg-brand-blue-soft px-3.5 py-3 text-ink">{notice}</p>}
+
+      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        {items.map(item => {
+          const kept = keptKeys.includes(item.key);
+          const cover = item.key === coverKey;
+          const readable = item.quality?.readable !== false;
+          return (
+            <li key={item.key} className="flex flex-col gap-1">
+              <Thumb item={item} className={kept ? '' : 'opacity-50'} />
+              <QualityHints item={item} isBest={item.key === bestKey} />
+              <label className="typo-body-sm flex min-h-11 items-center gap-2 text-ink">
+                <input
+                  type="checkbox"
+                  checked={kept}
+                  // La dernière photo cochée ne se décoche pas ; 5 au plus
+                  disabled={!readable || (kept && keptKeys.length === 1) || (!kept && full)}
+                  onChange={() => toggleKept(item.key)}
+                  className="h-5 w-5 accent-brand-blue"
+                />
+                Garder
+              </label>
+              <button
+                type="button"
+                onClick={() => chooseCover(item.key)}
+                disabled={!kept}
+                aria-pressed={cover}
+                className={`typo-body-sm flex min-h-11 items-center gap-2 text-left disabled:opacity-40 ${
+                  cover ? 'font-semibold text-brand-blue' : 'text-ink-muted'
+                }`}
+              >
+                <StarIcon className="h-5 w-5" filled={cover} />
+                {cover ? 'Couverture' : 'En couverture'}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+
+      {canAddMore && (
+        <button type="button" onClick={onAdd} className={OUTLINE_BUTTON}>
+          <ImageIcon />
+          Ajouter des photos
+        </button>
+      )}
+    </section>
+  );
+}
+
 // ─── Étape 3a : avion reconnu (ou choisi par l'utilisateur) ──────────────────
 
 function AircraftResult({
-  preview, photo, attemptId, initialPlace, result, aircraftId, fiche, chosenByUser,
+  preview, photoChoice, attemptId, initialPlace, result, aircraftId, fiche, chosenByUser,
   loggedIn, autoSave, onCorrect, onRestart, onScanAgain,
 }) {
   const router = useRouter();
-  // 'idle' | 'saving' | 'leaving' | 'added' | 'already-seen'
+  // 'idle' | 'saving' | 'leaving' | 'added' | 'already-seen' | 'gallery-added'
   // Retour d'un visiteur (autoSave) : l'ajout commence tout de suite
   const [saveStep, setSaveStep]   = useState(autoSave ? 'saving' : 'idle');
   const [saveError, setSaveError] = useState(null);
+  const [saveInfo, setSaveInfo]   = useState(null);   // { warning } ou { count } après l'ajout
   // Lieu prérempli : celui saisi avant une reconnexion, sinon le dernier lieu
   // utilisé (souvent le même meeting). Ce composant ne s'affiche qu'après
   // une analyse, jamais au rendu serveur : localStorage est donc lisible ici.
@@ -658,9 +1036,20 @@ function AircraftResult({
 
   /** Envoie la capture ; ne change l'écran qu'une fois la réponse reçue. */
   async function save() {
+    // Photos gardées, réduites à 1024 px pour le Hangar
+    let photos;
+    try {
+      photos = await photoChoice.prepare();
+    } catch (err) {
+      console.warn('Réduction des photos impossible :', err);
+      setSaveError('Une de tes photos n’a pas pu être préparée. Décoche-la et réessaie.');
+      setSaveStep('idle');
+      return;
+    }
     const saved = await saveSeenCapture({
       aircraftId,
-      photo,
+      photos,
+      coverKey: photoChoice.coverKey,
       attemptId,
       place,
       // Ce que Gemini avait proposé, gardé même après une correction :
@@ -677,18 +1066,27 @@ function AircraftResult({
     if (saved.status === 'logged-out') {
       // Session expirée : on garde le résultat le temps de se reconnecter.
       // Si localStorage refuse, le retour affichera « Reprends la photo ».
-      await savePending({ result, aircraftId, chosenByUser, place, photo, attemptId, autoSave });
+      await savePending({ result, aircraftId, chosenByUser, place, photos, coverKey: photoChoice.coverKey, attemptId, autoSave });
       router.push(loginUrl(RESUME_PATH));
       return;
     }
     if (saved.status === 'error') {
-      // La photo réduite reste en mémoire : le bouton devient « Réessayer »
+      // Les photos réduites restent en mémoire : le bouton devient « Réessayer »
       setSaveError(saved.message);
       setSaveStep('idle');
       return;
     }
+    if (saved.status === 'gallery-full') {
+      // Avion déjà vu : 5 photos au plus dans sa galerie, rien n'a été envoyé
+      setSaveError(saved.room === 0
+        ? 'Tu as déjà 5 photos de cet avion. Supprimes-en depuis sa fiche dans ton Hangar pour en ajouter.'
+        : `Tu as déjà vu cet avion : il reste de la place pour ${saved.room} photo${saved.room > 1 ? 's' : ''} dans sa galerie. Décoche des photos et réessaie.`);
+      setSaveStep('idle');
+      return;
+    }
     writeLastPlace(place.trim());
-    setSaveStep(saved.status); // 'added' ou 'already-seen'
+    setSaveInfo({ warning: saved.warning ?? null, count: saved.count ?? 0 });
+    setSaveStep(saved.status); // 'added', 'gallery-added' ou 'already-seen'
   }
 
   // Retour d'un visiteur après l'inscription ou la connexion : ajout
@@ -708,11 +1106,20 @@ function AircraftResult({
    */
   async function keepForLater(target) {
     setSaveStep('leaving');
-    await savePending({ result, aircraftId, chosenByUser, place, photo, attemptId, autoSave: true });
+    let photos = [];
+    try {
+      photos = await photoChoice.prepare();
+    } catch (err) {
+      console.warn('Réduction des photos impossible :', err);
+    }
+    // Sans photo, le retour affichera « Reprends la photo »
+    if (photos.length > 0) {
+      await savePending({ result, aircraftId, chosenByUser, place, photos, coverKey: photoChoice.coverKey, attemptId, autoSave: true });
+    }
     router.push(target);
   }
 
-  if (saveStep === 'added' || saveStep === 'already-seen') {
+  if (saveStep === 'added' || saveStep === 'already-seen' || saveStep === 'gallery-added') {
     return (
       <SavedView
         aircraftId={aircraftId}
@@ -720,12 +1127,14 @@ function AircraftResult({
         rarity={fiche?.rarity}
         points={saveStep === 'added' ? points : null}
         earnsPoints={earnsPoints}
+        galleryCount={saveStep === 'gallery-added' ? saveInfo?.count ?? 0 : 0}
+        warning={saveInfo?.warning ?? null}
         onScanAgain={onScanAgain}
       />
     );
   }
 
-  const canAdd = inCatalogue && photo && attemptId;
+  const canAdd = inCatalogue && photoChoice.keptKeys.length > 0 && attemptId;
 
   return (
     <div className="flex flex-1 flex-col">
@@ -766,6 +1175,9 @@ function AircraftResult({
             proposés par l’analyse en rapportent.
           </p>
         )}
+
+        {/* Mes photos : celles à garder (1 à 5) et la couverture */}
+        {canAdd && <KeepPhotos choice={photoChoice} />}
 
         {canAdd ? (
           // Lieu facultatif, en texte libre (jamais de position GPS)
@@ -865,7 +1277,7 @@ function AircraftResult({
  * l'utilisateur ne gagne rien de plus (lien vers sa carte).
  * earnsPoints = false : avion choisi par la recherche, ajouté sans points.
  */
-function SavedView({ aircraftId, name, rarity, points, earnsPoints, onScanAgain }) {
+function SavedView({ aircraftId, name, rarity, points, earnsPoints, galleryCount = 0, warning = null, onScanAgain }) {
   const added = points !== null;
 
   return (
@@ -892,12 +1304,20 @@ function SavedView({ aircraftId, name, rarity, points, earnsPoints, onScanAgain 
           <>
             <h1 className="typo-title-md text-ink">Déjà dans ton Hangar</h1>
             <p className="typo-body text-ink-muted">
-              Tu as déjà vu le {name} en vrai : on garde ta première photo, sans nouveaux points.
+              {galleryCount > 0
+                ? `Tu as déjà vu le ${name} en vrai : ${galleryCount > 1 ? `tes ${galleryCount} photos rejoignent` : 'ta photo rejoint'} sa galerie, sans nouveaux points.`
+                : `Tu as déjà vu le ${name} en vrai : on garde ta première photo, sans nouveaux points.`}
             </p>
             <Link href={`/hangar/carte/${encodeURIComponent(aircraftId)}`} className={TEXT_LINK}>
               Voir sa carte
             </Link>
           </>
+        )}
+        {warning && (
+          <p role="alert" className="typo-body-sm flex items-center gap-2 text-danger">
+            <AlertIcon className="h-4 w-4" />
+            {warning}
+          </p>
         )}
       </div>
 
