@@ -17,7 +17,7 @@
 
 export default function AerodromeScene() {
   return (
-    <div className="absolute inset-x-0 top-[40vh] bottom-0 flex flex-col">
+    <div className="absolute inset-x-0 top-[48vh] bottom-0 flex flex-col">
       <svg
         viewBox="0 0 390 170"
         preserveAspectRatio="xMidYMax meet"
