@@ -30,12 +30,16 @@ const CYCLE = '30s';
 
 /*
  * Les tracés (repère 390 × 300 : le haut d'un écran de téléphone).
+ * Ils commencent et finissent loin hors du repère (x de -420 à 820 environ) :
+ * le SVG déborde de son cadre (overflow-visible), donc même sur un grand écran
+ * les avions entrent par un bord et sortent par l'autre au lieu d'apparaître
+ * ou de s'arrêter au milieu.
  * from / to : moment de la figure dans le cycle (0 = début, 1 = fin).
  * smoke : classe de couleur de la fumée.
  */
 const LOOP = {
-  path: 'M -40 200 L 270 200 A 50 50 0 1 0 270 100 A 50 50 0 1 0 270 200 L 440 200',
-  from: 0, to: 0.3, smoke: 'stroke-cloud',
+  path: 'M -420 200 L 270 200 A 50 50 0 1 0 270 100 A 50 50 0 1 0 270 200 L 820 200',
+  from: 0, to: 0.32, smoke: 'stroke-cloud',
 };
 
 // Patrouille en flèche : 5 tracés parallèles qui montent en diagonale
@@ -46,14 +50,14 @@ const FORMATION = [
   { dx: -52, dy: 32, smoke: 'stroke-brand-cyan' },
   { dx: -52, dy: -32, smoke: 'stroke-brand-cyan' },
 ].map(({ dx, dy, smoke }) => ({
-  path: `M ${-60 + dx} ${260 + dy} L ${450 + dx} ${30 + dy}`,
-  from: 0.35, to: 0.62, smoke,
+  path: `M ${-460 + dx} ${440 + dy} L ${850 + dx} ${-150 + dy}`,
+  from: 0.35, to: 0.64, smoke,
 }));
 
 // Croisement : deux avions face à face, légèrement courbés
 const CROSS = [
-  { path: 'M -40 120 Q 195 60 430 120', from: 0.68, to: 0.88, smoke: 'stroke-cloud' },
-  { path: 'M 430 80 Q 195 140 -40 80', from: 0.68, to: 0.88, smoke: 'stroke-cloud' },
+  { path: 'M -420 150 Q 195 30 810 150', from: 0.67, to: 0.9, smoke: 'stroke-cloud' },
+  { path: 'M 810 50 Q 195 170 -420 50', from: 0.67, to: 0.9, smoke: 'stroke-cloud' },
 ];
 
 const FIGURES = [LOOP, ...FORMATION, ...CROSS];
@@ -70,7 +74,7 @@ export default function AirshowSky() {
 
   return (
     <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-[5] overflow-hidden">
-      <svg viewBox="0 0 390 300" preserveAspectRatio="xMidYMin meet" className="absolute inset-x-0 top-0 h-[300px] w-full lg:top-16 lg:h-[420px]" fill="none">
+      <svg viewBox="0 0 390 300" preserveAspectRatio="xMidYMin meet" className="absolute inset-x-0 top-0 h-[300px] w-full overflow-visible lg:top-16 lg:h-[420px]" fill="none">
         <defs>
           {/* Avion de chasse vu de profil, centré, nez vers la droite (+x) */}
           <g id="voltige-jet" className="fill-brand-navy">
