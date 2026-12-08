@@ -49,14 +49,14 @@ export default function RemoveCaptureButton({ aircraftId, points }) {
           type="button"
           onClick={() => setConfirming(false)}
           disabled={pending}
-          className="typo-label min-h-11 flex-1 rounded-md border border-line bg-surface-raised text-ink"
+          className="typo-label min-h-11 flex-1 rounded-md border border-line bg-surface-raised text-ink btn-3d-light"
         >
           Annuler
         </button>
         <button
           type="submit"
           disabled={pending}
-          className="typo-label min-h-11 flex-1 rounded-md border-[1.5px] border-danger text-danger disabled:opacity-60"
+          className="typo-label min-h-11 flex-1 rounded-md border-[1.5px] border-danger text-danger disabled:opacity-60 btn-3d-danger"
         >
           {pending ? 'Retrait…' : 'Oui, retirer'}
         </button>

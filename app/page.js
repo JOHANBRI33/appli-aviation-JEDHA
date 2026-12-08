@@ -276,7 +276,7 @@ function VisitorHome() {
         <Link
           href="/inscription?suivant=%2F"
           className="typo-label flex h-13.5 w-full items-center justify-center rounded-md border-[1.5px] border-line
-                     bg-surface-raised px-5 text-ink active:bg-brand-blue-soft"
+                     bg-surface-raised px-5 text-ink btn-3d-light btn-fill"
         >
           Créer un compte
         </Link>

@@ -69,7 +69,7 @@ export default function TopNav({ account }) {
         <Link
           href="/photo"
           title="Importer une photo"
-          className="typo-label flex h-11 items-center gap-2 whitespace-nowrap rounded-md bg-brand-blue px-4 text-on-brand hover:bg-brand-blue-strong btn-press"
+          className="typo-label flex h-11 items-center gap-2 whitespace-nowrap rounded-md bg-brand-blue px-4 text-on-brand hover:bg-brand-blue-strong btn-3d"
         >
           <CameraIcon className="h-5 w-5" />
           Importer

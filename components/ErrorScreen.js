@@ -45,7 +45,7 @@ export default function ErrorScreen({ error, retry, title, text }) {
           type="button"
           onClick={() => retry()}
           className="typo-label flex h-13.5 w-full items-center justify-center rounded-md bg-brand-blue
-                     px-5 text-on-brand active:bg-brand-blue-strong"
+                     px-5 text-on-brand active:bg-brand-blue-strong btn-3d btn-shine"
         >
           Réessayer
         </button>
