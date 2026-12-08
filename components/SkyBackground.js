@@ -7,7 +7,8 @@
  * d'analyse de la photo.
  *
  * Nuages réalistes (cumulus) : 4 dessins dans public/nuages/nuage-1.svg à
- * nuage-4.svg, plus nuage-5.svg, un nuage plat sans tour (petits nuages lointains). Chaque dessin est un groupe de bosses déformées par un filtre
+ * nuage-4.svg, plus nuage-5.svg, un nuage plat sans tour (nuage moyen en haut à droite et
+ * petits nuages lointains). Chaque dessin est un groupe de bosses déformées par un filtre
  * SVG (feTurbulence + feDisplacementMap, bords effilochés), blanc éclatant en
  * haut et gris-bleu en dessous. Ils sont affichés en <img> : le navigateur
  * calcule le filtre une seule fois, puis les nuages bougent avec de simples
@@ -43,7 +44,7 @@ import AerodromeScene from './AerodromeScene';
 /*
  * Nuages posés sur l'écran. Positions et tailles en vw (1vw = 1 % de la
  * largeur de l'écran) pour garder la même composition sur tous les téléphones.
- * img : numéro du dessin (1 à 4) ; opacity : plus loin = plus pâle ;
+ * img : numéro du dessin (1 à 5) ; opacity : plus loin = plus pâle ;
  * blur : flou en px (nuages lointains) ; drift : dérive de côté (px) ;
  * rise : montée au milieu du trajet (px) ; grow : le nuage gonfle un peu
  * (1.05 = 5 % plus grand) ; duration : durée d'un aller (s).
@@ -51,7 +52,7 @@ import AerodromeScene from './AerodromeScene';
  */
 const CLOUDS = [
   // Nuages moyens, au loin
-  { img: 4, left: 59,  top: 5,   width: 38, opacity: 0.75, blur: 0, drift: 20, rise: 3, grow: 1.02, duration: 40 },
+  { img: 5, left: 59,  top: 5,   width: 38, opacity: 0.75, blur: 0, drift: 20, rise: 3, grow: 1.02, duration: 40 },
   { img: 2, left: 40,  top: 64,  width: 50, opacity: 0.6,  blur: 0, drift: 24, rise: 4, grow: 1.02, duration: 46 },
   { img: 1, left: 46,  top: 120, width: 56, opacity: 0.55, blur: 0, drift: 20, rise: 3, grow: 1.02, duration: 42 },
   // Grands nuages, devant : ils bougent plus (plus proches, donc plus vite)
