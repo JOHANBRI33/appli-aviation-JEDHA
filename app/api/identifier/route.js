@@ -21,6 +21,18 @@
  *
  * Ajout au catalogue (verified = false) : seulement pour un compte. Un
  * visiteur voit la fiche lue sur Wikidata, sans rien ajouter.
+ *
+ * CROISEMENT AVEC LE CIEL EN DIRECT (lib/croisement-ciel.js)
+ * Champs facultatifs lat et lon : position de l'utilisateur, envoyée par
+ * /photo seulement pour une photo qui vient d'être prise. Arrondie ici à
+ * 0,01° (~1 km), jamais enregistrée, jamais écrite dans les journaux.
+ * Les avions proches (lib/adsb.js) sont demandés EN MÊME TEMPS que Gemini,
+ * avec SKY_TIMEOUT_MS au plus : trop lent, quota (429) ou panne → résultat
+ * sans croisement, sans message d'erreur. Ouvert aux visiteurs.
+ * Réponse en plus : ciel (null, ou { mode: 'confirmation', vol } ou
+ * { mode: 'proposition' }) et premier_gemini (1er candidat de Gemini AVANT
+ * le croisement : c'est lui qu'on enregistre dans captures.proposed_name et
+ * captures.confidence).
  */
 
 import { NextResponse } from 'next/server';
@@ -33,6 +45,49 @@ import { consumeIdentifyQuota, formatWait } from '@/lib/quota';
 // pas : même seuil que l'écran photo, en dessous duquel l'utilisateur
 // choisit parmi les candidats.
 import { CONFIDENCE_THRESHOLD } from '@/lib/niveaux-identification';
+import { getFlightsAround } from '@/lib/adsb';
+import { getIcaoTypeMap } from '@/lib/codes-oaci';
+import { SKY_TIMEOUT_MS, crossWithSky, nearbyCatalogueFlights } from '@/lib/croisement-ciel';
+
+// Position arrondie à 0,01° (~1 km) dès la réception
+const POSITION_STEP_DEG = 0.01;
+
+/** lat et lon du formulaire, arrondies, ou null (absentes ou invalides). */
+function readPosition(formData) {
+  const lat = Number(formData.get('lat'));
+  const lon = Number(formData.get('lon'));
+  if (!formData.get('lat') || !formData.get('lon')) return null;
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return null;
+  const round = value => Number((Math.round(value / POSITION_STEP_DEG) * POSITION_STEP_DEG).toFixed(2));
+  return { lat: round(lat), lon: round(lon) };
+}
+
+/**
+ * Avions proches reliés au catalogue, ou null si adsb.lol ne répond pas à
+ * temps (SKY_TIMEOUT_MS), refuse (quota) ou tombe en panne. Ne lève jamais
+ * d'erreur. La position n'apparaît jamais dans les journaux.
+ */
+async function fetchNearbyFlights(position) {
+  let timer;
+  const timeout = new Promise(resolve => { timer = setTimeout(() => resolve('timeout'), SKY_TIMEOUT_MS); });
+  try {
+    const answer = await Promise.race([
+      Promise.all([getFlightsAround(position.lat, position.lon), getIcaoTypeMap()]),
+      timeout,
+    ]);
+    if (answer === 'timeout') {
+      console.log(`/api/identifier: ciel en direct trop lent (> ${SKY_TIMEOUT_MS} ms), identification sans croisement`);
+      return null;
+    }
+    const [flights, codes] = answer;
+    return nearbyCatalogueFlights(flights.aircraft, codes, position);
+  } catch (err) {
+    console.log(`/api/identifier: ciel en direct indisponible (${err?.status ?? err?.name ?? 'erreur'}), identification sans croisement`);
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 // Types MIME acceptés (le navigateur peut envoyer du HEIC mais ne peut pas
 // toujours l'afficher — la validation côté serveur reste nécessaire)
@@ -89,6 +144,9 @@ export async function POST(request) {
       ? thinkingLevelParam
       : THINKING_LEVEL; // défaut défini dans lib/identification.js
 
+  // Position (facultative) : arrondie tout de suite, jamais gardée
+  const position = readPosition(formData);
+
   // ── Limite d'analyses ──────────────────────────────────────────────────────
   // Après les vérifications de l'image : une photo refusée ne compte pas.
   const quota = await consumeIdentifyQuota(request, user?.id ?? null);
@@ -120,6 +178,10 @@ export async function POST(request) {
 
   // ── Appel à Gemini ──────────────────────────────────────────────────────────
   const startMs = Date.now();
+
+  // Avions proches demandés en même temps que Gemini (pas après) : l'attente
+  // ne s'allonge pas. fetchNearbyFlights ne lève jamais d'erreur.
+  const skyPromise = position ? fetchNearbyFlights(position) : Promise.resolve(null);
 
   let imageBase64;
   try {
@@ -174,7 +236,7 @@ export async function POST(request) {
   // de fiche. L'écran propose de chercher l'avion dans le catalogue.
   const [first] = result.candidats;
   if (!first) {
-    return NextResponse.json({ ...common, candidats: [], fichesById: {}, fiche_source: null, invalid: result.invalid });
+    return NextResponse.json({ ...common, candidats: [], fichesById: {}, fiche_source: null, ciel: null, premier_gemini: null, invalid: result.invalid });
   }
 
   // ── Fiches des candidats ─────────────────────────────────────────────────
@@ -246,13 +308,23 @@ export async function POST(request) {
     candidats.push({ nom: candidat.nom, confiance: candidat.confiance, aircraft_id: found?.id ?? null });
   });
 
+  // ── Croisement avec le ciel en direct ──────────────────────────────────────
+  const premier_gemini = candidats[0] ?? null;
+  const nearby = await skyPromise;
+  const crossed = nearby ? crossWithSky({ niveau: result.niveau, candidats }, nearby) : { candidats, ciel: null };
+  if (nearby) {
+    console.log(`/api/identifier: ciel en direct, ${crossed.ciel?.mode ?? 'aucune correspondance'} (${nearby.length} avion(s) proche(s) du catalogue)`);
+  }
+
   const duration_ms = Date.now() - startMs;
   console.log(`/api/identifier: fiche (${source ?? 'aucune'}) en ${duration_ms - gemini_ms} ms`);
 
   // La clé API n'apparaît jamais dans la réponse (elle reste dans lib/identification.js)
   return NextResponse.json({
     ...common,
-    candidats,     // [{ nom, confiance (0–100), aircraft_id }], du plus probable au moins probable
+    candidats:     crossed.candidats, // [{ nom, confiance (0–100, null si proposé par le ciel), aircraft_id, source?, vol? }], du plus probable au moins probable
+    ciel:          crossed.ciel,      // null si pas de croisement
+    premier_gemini,                   // 1er candidat de Gemini avant le croisement
     fichesById,    // { id: fiche } — vide si aucune fiche trouvée
     fiche_source:  source, // 'catalogue' | 'ajout' | 'wikidata' | null
     duration_ms,
