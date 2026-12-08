@@ -3,15 +3,15 @@
  *
  * Écran « Mon Hangar » (écrans 07 et 08 du Figma « Écrans MVP ») :
  *   1. score : points, avions vus en vrai, niveaux de badge obtenus
- *   2. progression du catalogue (modèles différents dans le Hangar / catalogue)
- *   3. « Mes badges par rareté » : un badge ailé par niveau (Bronze → Légendaire)
+ *   2. « Mes badges par rareté » : un badge ailé par niveau (Bronze → Légendaire)
  *      et le nombre d'avions vus en vrai de ce niveau ; estompé si aucun
  *
  * À l'ouverture : les points et les avions vus défilent (CountUp), la barre
  * du catalogue se remplit et les badges obtenus arrivent avec un reflet
  * (ShinyBadge). Rien ne bouge si l'utilisateur a demandé moins d'animations.
- *   4. onglets « Vus en vrai » / « Collection », recherche, tri et grille de
- *      vignettes (composant client HangarTabs)
+ *   3. onglets « Vus en vrai » / « Collection », puis la progression du
+ *      catalogue (modèles différents dans le Hangar / catalogue), recherche,
+ *      tri et grille de vignettes (composant client HangarTabs)
  *
  * Le nom, le constructeur et la rareté des avions viennent de la table
  * `aircraft` (catalogue public, en cache). Les captures et le pseudo sont lus
@@ -63,7 +63,7 @@ async function getCatalogue() {
 export default function HangarPage() {
   return (
     <main className="relative mx-auto flex w-full max-w-md flex-1 flex-col px-6 pt-3 pb-8 lg:max-w-5xl lg:pt-8">
-      <SkyBackground />
+      <SkyBackground scene="aerodrome" />
 
       <BackButton />
 
@@ -146,9 +146,10 @@ async function HangarContent() {
         <TrophyIcon className="h-4.5 w-4.5" />
         Voir le classement
       </Link>
-      <CatalogueProgress owned={modelsOwned} total={catalogue.length} />
       <BadgesByRarity counts={countsByRarity} />
+      {/* La barre « Catalogue » s'affiche sous les onglets (afterTabs) */}
       <HangarTabs
+        afterTabs={<CatalogueProgress owned={modelsOwned} total={catalogue.length} />}
         seen={seenItems.map(({ aircraft, capture }) => ({ aircraft, photoUrl: photoUrls.get(capture.photo_path) ?? null }))}
         collection={collectionItems.map(({ aircraft }) => ({ aircraft, photoUrl: null }))}
       />
