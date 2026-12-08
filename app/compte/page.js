@@ -70,7 +70,7 @@ async function CompteContent() {
       <Link
         href="/nouveau-mot-de-passe"
         className="flex min-h-14 items-center gap-3.5 rounded-lg border border-line bg-surface-raised px-4
-                   active:bg-brand-blue-soft"
+                   btn-press btn-fill"
       >
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-brand-blue-soft text-brand-blue">
           <KeyRoundIcon className="h-5 w-5" />

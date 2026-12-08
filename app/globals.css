@@ -338,3 +338,99 @@
     outline-offset: 2px;
   }
 }
+
+/* ─── Boutons vivants (charte : le bleu agit) ─────────────────────────────────
+   btn-press  : le bouton s'enfonce un peu sous le doigt (tous les boutons)
+   btn-shine  : un reflet traverse le bouton toutes les 4 s (bouton principal)
+   btn-fill   : un fond bleu clair se remplit de gauche à droite (boutons secondaires)
+   btn-icon-move : sur la grande carte de l'accueil, l'appareil photo bascule
+                   et la flèche avance au survol ou à l'appui
+   scan-halo  : un halo bleu « respire » autour du bouton Scanner de la barre du bas
+   Rien ne bouge si l'utilisateur a demandé moins d'animations. */
+@utility btn-press {
+  transition: transform 120ms ease-out, background-color 150ms ease-out;
+  &:active { transform: scale(0.96); }
+  @media (prefers-reduced-motion: reduce) {
+    &:active { transform: none; }
+  }
+}
+
+@utility btn-shine {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image: linear-gradient(
+      110deg,
+      transparent 35%,
+      color-mix(in srgb, var(--color-surface-raised) 40%, transparent) 50%,
+      transparent 65%
+    );
+    background-size: 250% 100%;
+    background-repeat: no-repeat;
+    background-position: 160% 0;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    &::after { animation: btn-shine 4s ease-in-out 1s infinite; }
+  }
+}
+
+@utility btn-fill {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background-color: var(--color-brand-blue-soft);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 300ms ease-out;
+  }
+  &:hover::before, &:active::before { transform: scaleX(1); }
+  @media (prefers-reduced-motion: reduce) {
+    &::before { transition: none; }
+  }
+}
+
+@utility btn-icon-move {
+  @media (prefers-reduced-motion: no-preference) {
+    & [data-move] { transition: transform 250ms ease-out; }
+    &:hover [data-move="forward"], &:active [data-move="forward"] { transform: translateX(5px); }
+    &:hover [data-move="tilt"], &:active [data-move="tilt"] { transform: rotate(-12deg) scale(1.12); }
+  }
+}
+
+@utility scan-halo {
+  position: relative;
+  isolation: isolate;
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background-color: var(--color-brand-blue);
+    opacity: 0;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    &::before { animation: scan-breathe 2.4s ease-out infinite; }
+  }
+}
+
+@keyframes btn-shine {
+  0%, 65% { background-position: 160% 0; }
+  100%    { background-position: -60% 0; }
+}
+
+@keyframes scan-breathe {
+  0%   { opacity: 0.45; transform: scale(1); }
+  70%  { opacity: 0;    transform: scale(1.45); }
+  100% { opacity: 0;    transform: scale(1.45); }
+}

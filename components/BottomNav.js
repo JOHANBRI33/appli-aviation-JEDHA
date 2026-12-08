@@ -66,12 +66,12 @@ export default function BottomNav() {
           <Tab key={tab.href} {...tab} active={isActive(pathname, tab.href)} />
         ))}
 
-        {/* Bouton Scanner : rond bleu au centre */}
+        {/* Bouton Scanner : rond bleu au centre, avec un halo qui respire (scan-halo) */}
         <Link
           href="/photo"
           aria-label="Scanner un avion"
           className="flex h-14 w-14 items-center justify-center rounded-full bg-brand-blue
-                     text-on-brand shadow-scan active:bg-brand-blue-strong"
+                     text-on-brand shadow-scan active:bg-brand-blue-strong btn-press scan-halo"
         >
           <CameraIcon className="h-6 w-6" />
         </Link>

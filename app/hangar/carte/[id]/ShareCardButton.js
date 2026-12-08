@@ -39,7 +39,7 @@ export default function ShareCardButton({ name }) {
       <button
         type="button"
         onClick={share}
-        className="typo-label min-h-13.5 w-full rounded-md bg-brand-blue text-on-brand active:bg-brand-blue-strong"
+        className="typo-label min-h-13.5 w-full rounded-md bg-brand-blue text-on-brand active:bg-brand-blue-strong btn-press btn-shine"
       >
         Partager ma carte
       </button>

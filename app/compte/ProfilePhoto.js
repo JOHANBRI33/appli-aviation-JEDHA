@@ -85,7 +85,7 @@ export default function ProfilePhoto({ hasPhoto }) {
         onClick={() => inputRef.current?.click()}
         disabled={busy}
         className="typo-label flex h-12 w-full items-center justify-center rounded-md border-[1.5px] border-line
-                   bg-surface-raised px-5 text-ink active:bg-brand-blue-soft disabled:opacity-60"
+                   bg-surface-raised px-5 text-ink btn-press btn-fill disabled:opacity-60"
       >
         {step === 'sending' ? 'Envoi en cours…' : hasPhoto ? 'Changer ma photo' : 'Utiliser ma photo'}
       </button>
