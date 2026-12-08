@@ -175,7 +175,7 @@ function EmptyHangar({ pseudo }) {
       <Link
         href="/photo"
         className="typo-label flex h-13.5 w-full items-center justify-center gap-2 rounded-md bg-brand-blue
-                   px-5 text-on-brand active:bg-brand-blue-strong btn-press btn-shine"
+                   px-5 text-on-brand active:bg-brand-blue-strong btn-3d btn-shine"
       >
         <CameraIcon className="h-5 w-5" />
         Scanner un avion

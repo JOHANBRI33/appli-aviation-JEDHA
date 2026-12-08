@@ -34,7 +34,7 @@ const numberFr = new Intl.NumberFormat('fr-FR');
 
 // Styles des boutons (charte : bleu = action principale)
 const PRIMARY_BUTTON =
-  'typo-label flex h-13.5 w-full items-center justify-center gap-2 rounded-md bg-brand-blue px-5 text-on-brand active:bg-brand-blue-strong btn-press btn-shine';
+  'typo-label flex h-13.5 w-full items-center justify-center gap-2 rounded-md bg-brand-blue px-5 text-on-brand active:bg-brand-blue-strong btn-3d btn-shine';
 const TEXT_BUTTON = 'flex min-h-11 items-center justify-center text-sm font-semibold text-brand-blue';
 
 export default function CielClient() {
