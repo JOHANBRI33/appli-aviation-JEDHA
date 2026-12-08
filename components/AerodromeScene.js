@@ -11,7 +11,7 @@
  * cartes du Hangar passent devant et restent lisibles. Rien ne bouge.
  * Utilisé par SkyBackground (prop scene="aerodrome"), jamais seul.
  *
- * La scène est posée au niveau des badges quand on ouvre le Hangar (22 % de
+ * La scène est posée au niveau des badges quand on ouvre le Hangar (12 % de
  * la hauteur de l'écran) ; en dessous, le sol, d'une couleur pleine, remplit
  * tout le bas de l'écran (barre de navigation comprise) avec deux pistes vues
  * en perspective (axe en tirets, bandes du seuil) et cache les nuages.
@@ -28,7 +28,7 @@ const PLANES = 'color-mix(in srgb, var(--color-brand-navy) 40%, var(--color-surf
 
 export default function AerodromeScene() {
   return (
-    <div className="absolute inset-x-0 top-[22vh] bottom-0 flex flex-col">
+    <div className="absolute inset-x-0 top-[12vh] bottom-0 flex flex-col">
       <svg
         viewBox="0 0 390 170"
         preserveAspectRatio="xMidYMax meet"
