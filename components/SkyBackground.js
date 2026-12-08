@@ -44,9 +44,9 @@ import AerodromeScene from './AerodromeScene';
  */
 const CLOUDS = [
   // Nuages moyens, au loin
-  { img: 4, left: 59,  top: 5,   width: 38, opacity: 0.75, blur: 1, drift: 10, duration: 44 },
-  { img: 2, left: 40,  top: 64,  width: 50, opacity: 0.6,  blur: 1, drift: 12, duration: 50 },
-  { img: 1, left: 46,  top: 120, width: 56, opacity: 0.55, blur: 1, drift: 10, duration: 46 },
+  { img: 4, left: 59,  top: 5,   width: 38, opacity: 0.75, blur: 0, drift: 10, duration: 44 },
+  { img: 2, left: 40,  top: 64,  width: 50, opacity: 0.6,  blur: 0, drift: 12, duration: 50 },
+  { img: 1, left: 46,  top: 120, width: 56, opacity: 0.55, blur: 0, drift: 10, duration: 46 },
   // Grands nuages, devant
   { img: 1, left: -15, top: 10,  width: 77, opacity: 1,    blur: 0, drift: 14, duration: 38 },
   { img: 3, left: 44,  top: 36,  width: 70, opacity: 0.97, blur: 0, drift: 18, duration: 31 },
@@ -82,7 +82,7 @@ export default function SkyBackground({ scene = null }) {
           }}
         >
           {/* eslint-disable-next-line @next/next/no-img-element -- décor SVG local, pas besoin de next/image */}
-          <img src="/nuages/nuage-4.svg" alt="" className="h-auto w-full blur-[1.5px]" draggable={false} />
+          <img src="/nuages/nuage-4.svg" alt="" className="h-auto w-full blur-[0.5px]" draggable={false} />
         </div>
       ))}
 
