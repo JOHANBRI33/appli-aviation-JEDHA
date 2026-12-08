@@ -8,8 +8,11 @@
  *
  * Recto : nom, valeur en points, photo, badge ailé, constructeur, 3 caractéristiques,
  *         date et lieu de la prise de vue, numéro dans la collection.
- * Verso : logo, histoire de l'avion (texte entier, qui défile dans son cadre
- * s'il est long), prise de vue, étiquette et badge du niveau.
+ * Verso : logo, nom et fiche technique de base (premier vol, mise en service,
+ * vitesse max, dimensions, autonomie, plafond, exemplaires, pays, moteurs),
+ * étiquette et badge du niveau. Seules les valeurs connues sont affichées.
+ *
+ * Format allongé : 325 × 524 px (environ le rapport d'une carte à jouer, 1,6).
  *
  * Toucher la carte la retourne (rotation 3D de 0,5 s, coupée si l'utilisateur
  * a demandé moins d'animations dans les réglages de son téléphone).
@@ -20,8 +23,10 @@
  *
  * Props :
  *   aircraft  {object}  ligne de la table aircraft (name, manufacturer, category,
- *                       description, first_flight, max_speed_kmh, wingspan_m,
- *                       rarity, image_url, image_author, image_license, wikipedia_url)
+ *                       first_flight, service_entry, max_speed_kmh, length_m,
+ *                       wingspan_m, height_m, range_km, ceiling_m, units_built,
+ *                       country_of_origin, engines, rarity, image_url,
+ *                       image_author, image_license)
  *   capture   {object}  { seen_at, place } : la prise de vue (ligne de captures ;
  *                       seen_at = passage en « vu en vrai », place facultatif)
  *   number    {number}  numéro de la carte dans la collection (1, 2, 3…)
@@ -100,7 +105,7 @@ export default function CollectibleCard({ aircraft, capture, number, total }) {
         style={SCENE}
       >
         <div
-          className="relative h-113.75 w-81.25 transition-transform duration-500 ease-out motion-reduce:transition-none"
+          className="relative h-131 w-81.25 transition-transform duration-500 ease-out motion-reduce:transition-none"
           style={{ transformStyle: 'preserve-3d', transform: flipped ? 'rotateY(180deg)' : 'rotateY(0deg)' }}
         >
           <Face theme={theme} hidden={flipped}>
@@ -181,7 +186,7 @@ function Front({ aircraft, capture, theme, numberLabel }) {
       {/* Photo dans son contour en métal, badge ailé à cheval sur le bas */}
       <div className="relative mb-10">
         <div className="rounded-[11px] p-0.75" style={{ background: theme.accent }}>
-          <div className="relative flex h-44 items-center justify-center overflow-hidden rounded-[8px] bg-linear-to-b from-brand-blue to-brand-blue-soft text-on-brand">
+          <div className="relative flex h-60 items-center justify-center overflow-hidden rounded-[8px] bg-linear-to-b from-brand-blue to-brand-blue-soft text-on-brand">
             {aircraft.image_url ? (
               // eslint-disable-next-line @next/next/no-img-element -- photo Wikimedia Commons, comme sur la fiche
               <img src={aircraft.image_url} alt="" className="h-full w-full object-cover" />
@@ -224,8 +229,30 @@ function Front({ aircraft, capture, theme, numberLabel }) {
   );
 }
 
-/** Verso (écran 13b). */
-function Back({ aircraft, capture, theme, numberLabel }) {
+/** Fiche technique du verso : seules les valeurs connues sont gardées. */
+function backSpecs(aircraft) {
+  const year = date => date?.slice(0, 4);
+  const unit = (value, suffix) => (value ? `${numberFr.format(value)} ${suffix}` : null);
+  return [
+    { label: 'Premier vol',     value: year(aircraft.first_flight) },
+    { label: 'Mise en service', value: year(aircraft.service_entry) },
+    { label: 'Vitesse max',     value: unit(aircraft.max_speed_kmh, 'km/h') },
+    { label: 'Longueur',        value: unit(aircraft.length_m, 'm') },
+    { label: 'Envergure',       value: unit(aircraft.wingspan_m, 'm') },
+    { label: 'Hauteur',         value: unit(aircraft.height_m, 'm') },
+    { label: 'Autonomie',       value: unit(aircraft.range_km, 'km') },
+    { label: 'Plafond',         value: unit(aircraft.ceiling_m, 'm') },
+    { label: 'Exemplaires',     value: aircraft.units_built ? numberFr.format(aircraft.units_built) : null },
+    { label: 'Pays',            value: aircraft.country_of_origin },
+    { label: 'Constructeur',    value: aircraft.manufacturer },
+    { label: 'Moteurs',         value: aircraft.engines },
+  ].filter(spec => spec.value);
+}
+
+/** Verso (écran 13b) : la fiche technique de base. */
+function Back({ aircraft, theme, numberLabel }) {
+  const specs = backSpecs(aircraft);
+
   return (
     <>
       {/* Logo (sur une pastille blanche : règle de la charte sur fond bleu nuit) et numéro */}
@@ -241,27 +268,22 @@ function Back({ aircraft, capture, theme, numberLabel }) {
 
       <h2 className="font-display text-[27px] leading-7.5 font-bold uppercase">{aircraft.name}</h2>
 
-      {/* Histoire : prend la place libre de la carte ; si le texte est plus long,
-          il défile dans son cadre (barre de défilement fine, fondu en bas) */}
-      <section className="flex min-h-0 flex-1 flex-col gap-1">
-        <h3 className="font-mono text-[11px] font-medium tracking-[0.06em] text-on-brand/65 uppercase">Son histoire</h3>
-        <div className="card-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain pr-1.5">
-          <p className="pb-3 text-[13px] leading-[19px] text-on-brand/90">
-            {aircraft.description || 'Son histoire arrive bientôt dans le catalogue.'}
-          </p>
-        </div>
-        {/* Crédit obligatoire du résumé Wikipédia (le lien est sur la fiche avion) */}
-        {aircraft.wikipedia_url && (
-          <p className="font-mono text-[10.5px] text-on-brand/65">Texte : Wikipédia · CC BY-SA 4.0</p>
+      {/* Fiche technique : une ligne par information, défile si elle est longue */}
+      <section className="flex min-h-0 flex-1 flex-col gap-1.5">
+        <h3 className="font-mono text-[11px] font-medium tracking-[0.06em] text-on-brand/65 uppercase">Fiche technique</h3>
+        {specs.length > 0 ? (
+          <dl className="card-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain pr-1.5">
+            {specs.map(spec => (
+              <div key={spec.label} className="flex items-baseline justify-between gap-3 border-b border-white/12 py-1.5">
+                <dt className="shrink-0 font-mono text-[11px] font-medium text-on-brand/65 uppercase">{spec.label}</dt>
+                <dd className="min-w-0 truncate text-right font-display text-[17px] leading-5 font-semibold">{spec.value}</dd>
+              </div>
+            ))}
+          </dl>
+        ) : (
+          <p className="text-[13px] text-on-brand/80">Ses caractéristiques arrivent bientôt dans le catalogue.</p>
         )}
-      </section>
-
-      <section className="flex flex-col gap-1 rounded-[10px] border border-white/20 bg-white/8 px-3 py-2.5">
-        <h3 className="font-mono text-[11px] font-medium tracking-[0.06em] text-on-brand/65 uppercase">Ma prise de vue</h3>
-        <p className="text-[13.5px] font-medium">
-          {seenLabel(capture)}
-        </p>
-        <p className="font-mono text-[10.5px] text-on-brand/65">Photo privée · visible par toi seul</p>
+        <p className="font-mono text-[10.5px] text-on-brand/65">Données : Wikidata</p>
       </section>
 
       {/* Niveau : écrit dans l'étiquette, illustré par le badge */}

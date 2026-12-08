@@ -26,9 +26,10 @@ import { getMyCaptures } from '@/lib/captures';
 import ShareCardButton from './ShareCardButton';
 
 const CARD_COLUMNS = [
-  'id', 'name', 'manufacturer', 'category', 'description',
-  'first_flight', 'max_speed_kmh', 'wingspan_m', 'rarity',
-  'image_url', 'image_author', 'image_license', 'wikipedia_url',
+  'id', 'name', 'manufacturer', 'category',
+  'first_flight', 'service_entry', 'max_speed_kmh', 'length_m', 'wingspan_m', 'height_m',
+  'range_km', 'ceiling_m', 'units_built', 'country_of_origin', 'engines', 'rarity',
+  'image_url', 'image_author', 'image_license',
 ].join(', ');
 
 /** Client Supabase sans cookies : la table aircraft est en lecture publique. */
