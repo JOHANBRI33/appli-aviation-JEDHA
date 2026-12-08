@@ -22,6 +22,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { SearchIcon, ChevronRightIcon, PlaneIcon } from '@/components/icons';
 import { normalizeText } from '@/lib/texte';
+import RarityBadge from '@/components/RarityBadge';
 
 // Filtres affichés, dans l'ordre (valeurs de la colonne aircraft.category)
 const FILTERS = [
@@ -157,6 +158,9 @@ function AircraftRow({ aircraft }) {
         <span className="typo-item-title truncate text-ink">{aircraft.name}</span>
         {details && <span className="truncate text-xs text-ink-muted">{details}</span>}
       </span>
+
+      {/* Badge ailé de la rareté (Bronze à Légendaire), lu « Badge Or » par le lecteur d'écran */}
+      <RarityBadge rarity={aircraft.rarity} width={44} />
 
       <ChevronRightIcon className="h-4.5 w-4.5 text-ink" />
     </Link>

@@ -34,7 +34,7 @@ async function getCatalogue() {
   );
   const { data, error } = await supabase
     .from('aircraft')
-    .select('id, name, manufacturer, category, image_url')
+    .select('id, name, manufacturer, category, image_url, rarity')
     .order('name');
 
   if (error) throw new Error(`Lecture du catalogue impossible : ${error.message}`);
