@@ -112,7 +112,7 @@ export default function CollectibleCard({ aircraft, capture, number, total }) {
             <Front {...shared} />
           </Face>
           <Face theme={theme} back hidden={!flipped}>
-            <Back {...shared} />
+            <Back {...shared} visible={flipped} />
           </Face>
         </div>
       </button>
@@ -250,7 +250,7 @@ function backSpecs(aircraft) {
 }
 
 /** Verso (écran 13b) : la fiche technique de base. */
-function Back({ aircraft, theme, numberLabel }) {
+function Back({ aircraft, theme, numberLabel, visible }) {
   const specs = backSpecs(aircraft);
 
   return (
@@ -272,7 +272,10 @@ function Back({ aircraft, theme, numberLabel }) {
       <section className="flex min-h-0 flex-1 flex-col gap-1.5">
         <h3 className="font-mono text-[11px] font-medium tracking-[0.06em] text-on-brand/65 uppercase">Fiche technique</h3>
         {specs.length > 0 ? (
-          <dl className="card-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain pr-1.5">
+          // Défilement seulement quand le verso est montré : sinon Chrome affiche
+          // la barre de défilement du verso à travers le recto (il ignore
+          // backface-visibility pour les barres de défilement).
+          <dl className={`card-scroll min-h-0 flex-1 overscroll-contain pr-1.5 ${visible ? 'overflow-y-auto' : 'overflow-hidden'}`}>
             {specs.map(spec => (
               <div key={spec.label} className="flex items-baseline justify-between gap-3 border-b border-white/12 py-1.5">
                 <dt className="shrink-0 font-mono text-[11px] font-medium text-on-brand/65 uppercase">{spec.label}</dt>
