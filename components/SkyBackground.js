@@ -6,66 +6,69 @@
  * calendrier, connexion, récompense). Pas sur les fiches avion ni sur l'écran
  * d'analyse de la photo.
  *
- * Quatre couches, de l'arrière vers l'avant :
- *   1. le dégradé bleu du ciel (classe bg-sky, app/globals.css) ;
- *   2. de petits nuages lointains qui défilent de droite à gauche, sans fin ;
- *   3. les avions et les oiseaux qui passent de gauche à droite (SkyFlyers) ;
- *   4. les grands nuages, qui dérivent doucement de gauche à droite et retour.
- * Les avions passent devant les nuages lointains et derrière les grands :
- * cela donne de la profondeur.
+ * Nuages réalistes (cumulus) : 4 dessins dans public/nuages/nuage-1.svg à
+ * nuage-4.svg. Chaque dessin est un groupe de bosses déformées par un filtre
+ * SVG (feTurbulence + feDisplacementMap, bords effilochés), blanc éclatant en
+ * haut et gris-bleu en dessous. Ils sont affichés en <img> : le navigateur
+ * calcule le filtre une seule fois, puis les nuages bougent avec de simples
+ * transform (fluide sur téléphone).
  *
- * Si l'utilisateur a demandé moins d'animations (réglage du téléphone),
- * les grands nuages restent immobiles, les nuages lointains et les avions
- * n'apparaissent pas (motion-safe:).
+ * Profondeur, de l'arrière vers l'avant :
+ *   1. le dégradé bleu du ciel (classe bg-sky, app/globals.css) ;
+ *   2. de petits nuages lointains, flous et pâles, qui défilent de droite à
+ *      gauche sans fin ;
+ *   3. les avions et les oiseaux qui passent (SkyFlyers) ;
+ *   4. des nuages moyens, plus petits et plus pâles ;
+ *   5. de grands nuages nets, devant.
+ * Les couches 4 et 5 dérivent doucement de gauche à droite et retour.
+ *
+ * Si l'utilisateur a demandé moins d'animations (réglage du téléphone), les
+ * nuages restent immobiles ; les nuages lointains et les avions n'apparaissent pas.
+ *
+ * Prop scene="aerodrome" (écran Mon Hangar) : ajoute un décor au sol
+ * (hangars, tour de contrôle, piste : AerodromeScene), devant les nuages.
  *
  * Le ciel est en position fixe, derrière le contenu : il ne bouge pas quand on
- * fait défiler la page (cette méthode marche aussi sur iPhone, contrairement à
- * background-attachment: fixed).
- *
- * Prop scene="aerodrome" (écran Mon Hangar) : ajoute en bas de l'écran un
- * décor au sol (hangars, tour de contrôle, piste : AerodromeScene).
- *
- * Utilisation :
- *   <main className="relative min-h-screen">
- *     <SkyBackground />
- *     …contenu de l'écran…
- *   </main>
+ * fait défiler la page.
  */
 
 import SkyFlyers from './SkyFlyers';
 import AerodromeScene from './AerodromeScene';
 
 /*
- * Les 5 nuages, dans le repère du dessin (390 × 844, largeur d'un téléphone).
- * x, y, scale : position et taille ; opacity : plus bas = plus pâle ;
- * shadow : décalage de l'ombre bleutée ;
- * drift : amplitude de la dérive ; duration : durée d'un aller (secondes).
+ * Nuages posés sur l'écran. Positions et tailles en vw (1vw = 1 % de la
+ * largeur de l'écran) pour garder la même composition sur tous les téléphones.
+ * img : numéro du dessin (1 à 4) ; opacity : plus loin = plus pâle ;
+ * blur : flou en px (nuages lointains) ; drift : dérive (px) ; duration : s.
+ * Classés du plus loin au plus proche (les derniers sont dessinés devant).
  */
 const CLOUDS = [
-  { x: -50, y: 64,  scale: 1,    opacity: 0.95, shadow: 6,  drift: 14, duration: 38 },
-  { x: 250, y: 150, scale: 0.75, opacity: 0.9,  shadow: 8,  drift: 18, duration: 31 },
-  { x: 150, y: 300, scale: 1.15, opacity: 0.7,  shadow: 5,  drift: 12, duration: 45 },
-  { x: -30, y: 440, scale: 0.65, opacity: 0.5,  shadow: 9,  drift: 16, duration: 34 },
-  { x: 280, y: 560, scale: 0.6,  opacity: 0.35, shadow: 10, drift: 10, duration: 41 },
+  // Nuages moyens, au loin
+  { img: 4, left: 59,  top: 5,   width: 38, opacity: 0.75, blur: 1, drift: 10, duration: 44 },
+  { img: 2, left: 40,  top: 64,  width: 50, opacity: 0.6,  blur: 1, drift: 12, duration: 50 },
+  { img: 1, left: 46,  top: 120, width: 56, opacity: 0.55, blur: 1, drift: 10, duration: 46 },
+  // Grands nuages, devant
+  { img: 1, left: -15, top: 10,  width: 77, opacity: 1,    blur: 0, drift: 14, duration: 38 },
+  { img: 3, left: 44,  top: 36,  width: 70, opacity: 0.97, blur: 0, drift: 18, duration: 31 },
+  { img: 2, left: -13, top: 90,  width: 60, opacity: 0.85, blur: 0, drift: 12, duration: 42 },
 ];
 
 /*
- * Les nuages lointains qui défilent de droite à gauche.
+ * Petits nuages lointains qui défilent de droite à gauche sans fin.
  * top : altitude (% de la hauteur de l'écran) ; width : largeur (px) ;
- * duration : durée d'une traversée (s) ; delay : négatif pour qu'ils soient
- * déjà en route à l'ouverture de l'écran, répartis sur toute la largeur.
+ * delay négatif : déjà en route à l'ouverture, répartis sur toute la largeur.
  */
 const FAR_CLOUDS = [
-  { top: 5,  width: 70,  duration: 55, delay: -20, opacity: 0.6 },
-  { top: 18, width: 110, duration: 75, delay: -55, opacity: 0.5 },
-  { top: 33, width: 85,  duration: 65, delay: -5,  opacity: 0.45 },
-  { top: 48, width: 130, duration: 90, delay: -70, opacity: 0.35 },
-  { top: 62, width: 75,  duration: 60, delay: -38, opacity: 0.3 },
+  { top: 12, width: 90,  duration: 70, delay: -20, opacity: 0.55 },
+  { top: 30, width: 120, duration: 90, delay: -60, opacity: 0.45 },
+  { top: 46, width: 80,  duration: 65, delay: -8,  opacity: 0.45 },
+  { top: 62, width: 110, duration: 85, delay: -45, opacity: 0.35 },
 ];
 
 export default function SkyBackground({ scene = null }) {
   return (
     <div aria-hidden="true" className="bg-sky pointer-events-none fixed inset-0 -z-10 overflow-hidden">
+      {/* Petits nuages lointains, flous */}
       {FAR_CLOUDS.map((cloud, index) => (
         <div
           key={index}
@@ -78,58 +81,38 @@ export default function SkyBackground({ scene = null }) {
             animationDelay: `${cloud.delay}s`,
           }}
         >
-          <svg viewBox="0 0 200 80" className="h-auto w-full">
-            <CloudShape className="fill-cloud-shadow" fillOpacity="0.5" y={6} />
-            <CloudShape className="fill-cloud" />
-          </svg>
+          {/* eslint-disable-next-line @next/next/no-img-element -- décor SVG local, pas besoin de next/image */}
+          <img src="/nuages/nuage-4.svg" alt="" className="h-auto w-full blur-[1.5px]" draggable={false} />
         </div>
       ))}
 
       <SkyFlyers />
 
-      <svg
-        viewBox="0 0 390 844"
-        className="absolute inset-x-0 top-0 h-auto w-full"
-        fill="none"
-      >
-        {CLOUDS.map((cloud, index) => (
-          // Le <g> extérieur dérive (animation CSS), l'intérieur place le nuage.
-          <g
-            key={index}
-            className="motion-safe:animate-cloud-drift"
-            style={{
-              '--drift': `${cloud.drift}px`,
-              animationDuration: `${cloud.duration}s`,
-              // Départs décalés : les nuages ne bougent pas tous ensemble.
-              animationDelay: `-${index * 7}s`,
-            }}
-          >
-            <g
-              opacity={cloud.opacity}
-              transform={`translate(${cloud.x} ${cloud.y}) scale(${cloud.scale})`}
-            >
-              <CloudShape className="fill-cloud-shadow" fillOpacity="0.5" y={cloud.shadow} />
-              <CloudShape className="fill-cloud" />
-            </g>
-          </g>
-        ))}
-      </svg>
+      {/* Nuages, du plus loin au plus proche */}
+      {CLOUDS.map((cloud, index) => (
+        // eslint-disable-next-line @next/next/no-img-element -- décor SVG local, pas besoin de next/image
+        <img
+          key={index}
+          src={`/nuages/nuage-${cloud.img}.svg`}
+          alt=""
+          draggable={false}
+          className="absolute h-auto max-w-none motion-safe:animate-cloud-drift"
+          style={{
+            left: `${cloud.left}vw`,
+            top: `${cloud.top}vw`,
+            width: `${cloud.width}vw`,
+            opacity: cloud.opacity,
+            filter: cloud.blur ? `blur(${cloud.blur}px)` : undefined,
+            '--drift': `${cloud.drift}px`,
+            animationDuration: `${cloud.duration}s`,
+            // Départs décalés : les nuages ne bougent pas tous ensemble.
+            animationDelay: `-${index * 7}s`,
+          }}
+        />
+      ))}
 
       {/* Décor au sol, devant les nuages (écran Mon Hangar) */}
       {scene === 'aerodrome' && <AerodromeScene />}
     </div>
-  );
-}
-
-/** Forme d'un nuage (200 × 70) : une base arrondie et quatre bosses. y : décalage vers le bas. */
-function CloudShape({ y = 0, ...props }) {
-  return (
-    <g transform={`translate(0 ${y})`} {...props}>
-      <rect x="0" y="35" width="200" height="35" rx="32" />
-      <circle cx="48" cy="40" r="24" />
-      <circle cx="90" cy="27" r="33" />
-      <circle cx="136" cy="35" r="26" />
-      <circle cx="168" cy="48" r="17" />
-    </g>
   );
 }
