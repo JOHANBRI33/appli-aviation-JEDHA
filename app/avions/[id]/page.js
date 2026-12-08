@@ -27,7 +27,8 @@ import AddToCollectionButton from '@/components/AddToCollectionButton';
 import { capturePoints, earnsPoints, pointsForRarity } from '@/lib/points';
 import { getCurrentUser } from '@/lib/auth';
 import { loginUrl } from '@/lib/redirection';
-import { getMyCapture, seenDateFr, signPhotoUrls } from '@/lib/captures';
+import { getCapturePhotos, getMyCapture, seenDateFr, signPhotoUrls } from '@/lib/captures';
+import CapturePhotos from '@/components/CapturePhotos';
 
 const FICHE_COLUMNS = [
   'id', 'name', 'manufacturer', 'category', 'description',
@@ -89,8 +90,15 @@ async function AircraftContent({ params, searchParams }) {
 
     let panel = null;
     if (capture?.status === 'seen') {
-      const urls = await signPhotoUrls([capture.photo_path]);
-      panel = <MyCapture capture={capture} photoUrl={urls.get(capture.photo_path) ?? null} fiche={fiche} />;
+      // Galerie (migration 012) ; sans elle, la couverture seule, comme avant
+      const gallery = await getCapturePhotos(capture.id);
+      const urls = await signPhotoUrls([capture.photo_path, ...(gallery ?? []).map(p => p.photo_path)]);
+      const photos = gallery?.map(p => ({
+        id: p.id,
+        url: urls.get(p.photo_path) ?? null,
+        isCover: p.photo_path === capture.photo_path,
+      })) ?? null;
+      panel = <MyCapture capture={capture} photoUrl={urls.get(capture.photo_path) ?? null} photos={photos} fiche={fiche} />;
     } else if (capture?.status === 'collection') {
       panel = <InMyCollection fiche={fiche} />;
     }
@@ -155,10 +163,10 @@ function CollectionPanel({ fiche, loggedIn, capture }) {
 
 /**
  * Bas de fiche « depuis le Hangar » (écran 09), avion vu en vrai : la photo
- * de l'utilisateur, la date du passage en « vu en vrai », le lieu et les
+ * de l'utilisateur et sa galerie (couverture, suppression : CapturePhotos), la date du passage en « vu en vrai », le lieu et les
  * points gagnés.
  */
-function MyCapture({ capture, photoUrl, fiche }) {
+function MyCapture({ capture, photoUrl, photos, fiche }) {
   // 0 si l'avion a été choisi hors des candidats de Gemini (lib/points.js)
   const points = capturePoints(capture, fiche.rarity);
   return (
@@ -190,6 +198,11 @@ function MyCapture({ capture, photoUrl, fiche }) {
           <p className="typo-credit text-ink-muted">Photo privée · visible par toi seul</p>
         </div>
       </div>
+
+      {/* Plusieurs photos : la galerie, avec couverture et suppression */}
+      {photos && photos.length > 1 && (
+        <CapturePhotos aircraftId={fiche.id} name={fiche.name} photos={photos} />
+      )}
 
       <RemoveCaptureButton aircraftId={fiche.id} points={points} />
     </>

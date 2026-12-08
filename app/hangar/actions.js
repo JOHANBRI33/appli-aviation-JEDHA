@@ -15,7 +15,7 @@
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { chooseUsernameUrl, getCurrentUser } from '@/lib/auth'
-import { PHOTO_BUCKET } from '@/lib/captures'
+import { PHOTO_BUCKET, galleryPathsFor } from '@/lib/captures'
 import { loginUrl } from '@/lib/redirection'
 
 /**
@@ -33,6 +33,9 @@ export async function removeCapture(aircraftId) {
 
   const supabase = await createClient()
 
+  // Photos de la galerie (migration 012), lues avant : la cascade efface les lignes, pas les fichiers
+  const galleryPaths = await galleryPathsFor(supabase, aircraftId)
+
   // Suppression de la ligne ; .select renvoie le chemin de la photo supprimée.
   // Le filtre user_id double la RLS (et utilise l'index d'unicité).
   const { data: removed, error } = await supabase
@@ -49,11 +52,12 @@ export async function removeCapture(aircraftId) {
   }
 
   // Photo privée de la capture (seulement pour un avion vu en vrai)
-  if (removed?.photo_path) {
-    const { error: storageError } = await supabase.storage.from(PHOTO_BUCKET).remove([removed.photo_path])
+  const paths = [...new Set([removed?.photo_path, ...galleryPaths].filter(Boolean))]
+  if (removed && paths.length > 0) {
+    const { error: storageError } = await supabase.storage.from(PHOTO_BUCKET).remove(paths)
     if (storageError) {
-      // L'avion est bien retiré ; seul le fichier reste. On le note pour le nettoyer.
-      console.error(`removeCapture : photo ${removed.photo_path} non supprimée :`, storageError.message)
+      // L'avion est bien retiré ; seuls les fichiers restent. On le note pour les nettoyer.
+      console.error(`removeCapture : photos ${paths.join(', ')} non supprimées :`, storageError.message)
     }
   }
 

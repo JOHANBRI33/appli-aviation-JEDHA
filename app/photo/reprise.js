@@ -26,15 +26,29 @@ const STORAGE_KEY = 'flight-hunter:capture-en-attente'
 const MAX_AGE_MS = 24 * 60 * 60 * 1000 // 24 h
 
 /**
- * Garde le résultat en cours.
+ * Garde le résultat en cours, avec les photos gardées par l'utilisateur.
+ * Si localStorage manque de place pour toutes les photos, on garde la
+ * couverture seule (partial = true au retour).
  * @param {{ result: object, aircraftId: string, chosenByUser: boolean, place: string,
- *           photo: Blob, attemptId: string, autoSave?: boolean }} pending
+ *           photos: Array<{ key: number, blob: Blob }>, coverKey: number,
+ *           attemptId: string, autoSave?: boolean }} pending
  * @returns {Promise<boolean>} false si localStorage est indisponible ou plein
  */
-export async function savePending({ photo, ...rest }) {
+export async function savePending({ photos, coverKey, ...rest }) {
   try {
-    const photoDataUrl = await blobToDataUrl(photo)
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...rest, photoDataUrl, savedAt: Date.now() }))
+    const encoded = await Promise.all(
+      photos.map(async ({ key, blob }) => ({ key, dataUrl: await blobToDataUrl(blob) })),
+    )
+    const write = list => localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({ ...rest, coverKey, photos: list, partial: list.length < encoded.length, savedAt: Date.now() }),
+    )
+    try {
+      write(encoded)
+    } catch {
+      // Trop lourd pour localStorage : la couverture seule
+      write(encoded.filter(photo => photo.key === coverKey).slice(0, 1))
+    }
     return true
   } catch (error) {
     console.warn('Résultat non conservé (localStorage indisponible ou plein) :', error)
@@ -46,7 +60,8 @@ export async function savePending({ photo, ...rest }) {
  * Relit puis efface le résultat gardé (null s'il n'y en a pas, s'il est
  * illisible ou s'il a plus de 24 h).
  * @returns {Promise<{ result: object, aircraftId: string, chosenByUser: boolean, place: string,
- *                     photo: Blob, attemptId: string, autoSave: boolean } | null>}
+ *                     photos: Array<{ key: number, blob: Blob }>, coverKey: number,
+ *                     partial: boolean, attemptId: string, autoSave: boolean } | null>}
  */
 export async function takePending() {
   try {
@@ -54,11 +69,17 @@ export async function takePending() {
     localStorage.removeItem(STORAGE_KEY)
     if (!raw) return null
 
-    const { photoDataUrl, savedAt, ...rest } = JSON.parse(raw)
+    const { photos: stored, photoDataUrl, savedAt, ...rest } = JSON.parse(raw)
     if (!(Date.now() - savedAt < MAX_AGE_MS)) return null
-    if (!rest.result || !rest.aircraftId || !photoDataUrl) return null
-    const photo = await (await fetch(photoDataUrl)).blob()
-    return { ...rest, autoSave: rest.autoSave === true, photo }
+    // Version précédente : une seule photo (photoDataUrl)
+    const list = Array.isArray(stored) ? stored : photoDataUrl ? [{ key: 0, dataUrl: photoDataUrl }] : []
+    if (!rest.result || !rest.aircraftId || list.length === 0) return null
+
+    const photos = await Promise.all(
+      list.map(async ({ key, dataUrl }) => ({ key, blob: await (await fetch(dataUrl)).blob() })),
+    )
+    const coverKey = photos.some(photo => photo.key === rest.coverKey) ? rest.coverKey : photos[0].key
+    return { ...rest, coverKey, partial: rest.partial === true, autoSave: rest.autoSave === true, photos }
   } catch (error) {
     console.warn('Résultat gardé illisible :', error)
     return null
