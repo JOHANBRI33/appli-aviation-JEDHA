@@ -85,7 +85,7 @@ export default function CapturePhotos({ aircraftId, name, photos }) {
                   type="button"
                   onClick={() => setConfirmId(null)}
                   disabled={pending}
-                  className="typo-body-sm min-h-11 flex-1 rounded-md border border-line bg-surface-raised text-ink"
+                  className="typo-body-sm min-h-11 flex-1 rounded-md border border-line bg-surface-raised text-ink btn-3d-light"
                 >
                   Annuler
                 </button>
@@ -93,7 +93,7 @@ export default function CapturePhotos({ aircraftId, name, photos }) {
                   type="button"
                   onClick={() => run(deleteCapturePhoto, photo.id)}
                   disabled={pending}
-                  className="typo-body-sm min-h-11 flex-1 rounded-md border-[1.5px] border-danger font-semibold text-danger disabled:opacity-60"
+                  className="typo-body-sm min-h-11 flex-1 rounded-md border-[1.5px] border-danger font-semibold text-danger disabled:opacity-60 btn-3d-danger"
                 >
                   Supprimer
                 </button>

@@ -41,7 +41,7 @@ export default function SupprimerCompteForm({ username }) {
         type="submit"
         disabled={!matches || pending}
         className="typo-label flex h-13.5 w-full items-center justify-center gap-2 rounded-md bg-danger
-                   px-5 text-on-brand disabled:opacity-40"
+                   px-5 text-on-brand disabled:opacity-40 btn-3d-danger"
       >
         <TrashIcon className="h-5 w-5" />
         {pending ? 'Suppression…' : 'Supprimer définitivement mon compte'}

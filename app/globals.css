@@ -348,6 +348,7 @@
    scan-halo  : un halo bleu « respire » autour du bouton Scanner de la barre du bas
    btn-3d     : relief, une tranche plus foncée sous le bouton (bordure, pas une
                 ombre) ; à l'appui, le bouton descend dans sa tranche
+                (btn-3d-light : boutons clairs, btn-3d-danger : boutons rouges)
    Rien ne bouge si l'utilisateur a demandé moins d'animations. */
 @utility btn-press {
   transition: transform 120ms ease-out, background-color 150ms ease-out;
@@ -457,6 +458,18 @@
 @utility btn-3d-light {
   border-bottom-width: 4px;
   border-bottom-color: color-mix(in srgb, var(--color-ink) 18%, var(--color-line));
+  transition: transform 100ms ease-out, border-bottom-width 100ms ease-out;
+  &:active { transform: translateY(3px); border-bottom-width: 1.5px; }
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+/* Relief des boutons rouges (supprimer, retirer) : tranche rouge foncé. */
+@utility btn-3d-danger {
+  border-bottom-width: 4px;
+  border-bottom-style: solid;
+  border-bottom-color: color-mix(in srgb, var(--color-danger) 65%, var(--color-ink));
   transition: transform 100ms ease-out, border-bottom-width 100ms ease-out;
   &:active { transform: translateY(3px); border-bottom-width: 1.5px; }
   @media (prefers-reduced-motion: reduce) {

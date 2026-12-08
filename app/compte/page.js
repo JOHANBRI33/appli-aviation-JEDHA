@@ -84,7 +84,7 @@ async function CompteContent() {
         <button
           type="submit"
           className="typo-label flex h-12 w-full items-center justify-center gap-2 rounded-md border border-line
-                     bg-surface-raised text-danger active:bg-surface"
+                     bg-surface-raised text-danger active:bg-surface btn-3d-light"
         >
           <LogOutIcon className="h-5 w-5" />
           Se déconnecter
