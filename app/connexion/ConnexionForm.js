@@ -6,15 +6,23 @@
  * Formulaire de connexion. L'envoi passe par la Server Action signIn
  * (app/auth/actions.js) ; useActionState garde sa réponse (erreur, valeurs
  * saisies) et indique quand l'envoi est en cours.
+ *
+ * Email mémorisé : à chaque envoi, l'email est gardé dans ce navigateur
+ * (localStorage, jamais le mot de passe) et pré-rempli à la visite suivante.
+ * autoComplete="username" aide aussi le gestionnaire de mots de passe du
+ * téléphone à proposer d'enregistrer le compte.
  */
 
-import { useActionState } from 'react'
+import { useActionState, useEffect, useRef } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { signIn } from '@/app/auth/actions'
 import { TextField, FormError, SubmitButton } from '@/components/AuthForm'
 import PasswordField from '@/components/PasswordField'
 import { safeNextPath } from '@/lib/redirection'
+
+// Clé du dernier email utilisé dans ce navigateur
+const EMAIL_STORAGE_KEY = 'flight-hunter-email'
 
 // Messages affichés quand on arrive ici avec ?erreur=…
 const URL_ERRORS = {
@@ -26,13 +34,34 @@ export default function ConnexionForm() {
   const searchParams = useSearchParams()
   const next = safeNextPath(searchParams.get('suivant'))
   const [state, formAction, pending] = useActionState(signIn, null)
+  const emailRef = useRef(null)
+
+  // Pré-remplit le dernier email utilisé (si le champ est encore vide)
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(EMAIL_STORAGE_KEY)
+      if (saved && emailRef.current && !emailRef.current.value) emailRef.current.value = saved
+    } catch {
+      // Stockage indisponible (navigation privée…) : on ne pré-remplit pas
+    }
+  }, [])
+
+  // Garde l'email au moment de l'envoi, puis envoie le formulaire
+  function handleSubmit(formData) {
+    try {
+      localStorage.setItem(EMAIL_STORAGE_KEY, String(formData.get('email') ?? '').trim())
+    } catch {
+      // Stockage indisponible : la connexion marche quand même
+    }
+    return formAction(formData)
+  }
 
   const error = state?.error ?? URL_ERRORS[searchParams.get('erreur')]
   // Retour ici après « Supprimer mon compte » (app/compte/actions.js)
   const accountDeleted = searchParams.get('compte') === 'supprime' && !state
 
   return (
-    <form action={formAction} className="flex flex-col gap-4">
+    <form action={handleSubmit} className="flex flex-col gap-4">
       {accountDeleted && (
         <p role="status" className="typo-body-sm rounded-sm bg-success-soft p-3 text-success">
           Ton compte et toutes tes données ont bien été supprimés.
@@ -46,10 +75,11 @@ export default function ConnexionForm() {
         label="Email"
         name="email"
         type="email"
-        autoComplete="email"
+        autoComplete="username"
         inputMode="email"
         required
         defaultValue={state?.values?.email}
+        ref={emailRef}
       />
       <PasswordField
         label="Mot de passe"
