@@ -200,7 +200,7 @@ function HomeView({ pseudo = null, avatar = null, photoUrl = null, points = null
         <Link
           href="/photo"
           className="flex items-center gap-3.5 rounded-lg bg-brand-blue px-[18px] py-[22px]
-                     text-on-brand active:bg-brand-blue-strong lg:col-span-2 btn-press btn-shine btn-icon-move"
+                     text-on-brand active:bg-brand-blue-strong lg:col-span-2 btn-3d btn-shine btn-icon-move"
         >
           <span className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-md bg-brand-blue-strong">
             <span data-move="tilt" className="inline-flex"><CameraIcon className="h-[26px] w-[26px]" /></span>
@@ -251,7 +251,7 @@ function VisitorHome() {
       <Link
         href="/photo"
         className="flex items-center gap-3.5 rounded-lg bg-brand-blue px-[18px] py-[22px]
-                   text-on-brand active:bg-brand-blue-strong btn-press btn-shine btn-icon-move"
+                   text-on-brand active:bg-brand-blue-strong btn-3d btn-shine btn-icon-move"
       >
         <span className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-md bg-brand-blue-strong">
           <span data-move="tilt" className="inline-flex"><CameraIcon className="h-[26px] w-[26px]" /></span>
@@ -313,7 +313,7 @@ function ActionCard({ href, Icon, title, text, className = '' }) {
     <Link
       href={href}
       className={`flex items-center gap-3.5 rounded-lg border border-line bg-surface-raised
-                  px-[18px] py-4 btn-press btn-fill ${className}`}
+                  px-[18px] py-4 btn-3d-light btn-fill ${className}`}
     >
       <span className="flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-md bg-brand-blue-soft text-brand-blue">
         <Icon className="h-[22px] w-[22px]" />

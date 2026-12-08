@@ -56,7 +56,7 @@ export function SubmitButton({ pending, children, pendingLabel }) {
       type="submit"
       disabled={pending}
       className="typo-label flex h-13.5 w-full items-center justify-center rounded-md bg-brand-blue
-                 px-5 text-on-brand active:bg-brand-blue-strong disabled:opacity-60 btn-press btn-shine"
+                 px-5 text-on-brand active:bg-brand-blue-strong disabled:opacity-60 btn-3d btn-shine"
     >
       {pending ? pendingLabel : children}
     </button>

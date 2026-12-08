@@ -346,6 +346,8 @@
    btn-icon-move : sur la grande carte de l'accueil, l'appareil photo bascule
                    et la flèche avance au survol ou à l'appui
    scan-halo  : un halo bleu « respire » autour du bouton Scanner de la barre du bas
+   btn-3d     : relief, une tranche plus foncée sous le bouton (bordure, pas une
+                ombre) ; à l'appui, le bouton descend dans sa tranche
    Rien ne bouge si l'utilisateur a demandé moins d'animations. */
 @utility btn-press {
   transition: transform 120ms ease-out, background-color 150ms ease-out;
@@ -433,4 +435,31 @@
   0%   { opacity: 0.45; transform: scale(1); }
   70%  { opacity: 0;    transform: scale(1.45); }
   100% { opacity: 0;    transform: scale(1.45); }
+}
+
+/* Relief des boutons : tranche du dessous plus foncée et léger éclat en haut.
+   Bleu (principal) : tranche brand-blue-strong ; clair (secondaire) : tranche line.
+   À l'appui, le bouton descend de 3 px et sa tranche disparaît. */
+@utility btn-3d {
+  border-bottom: 4px solid var(--color-brand-blue-strong);
+  background-image: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--color-surface-raised) 14%, transparent),
+    transparent 55%
+  );
+  transition: transform 100ms ease-out, border-bottom-width 100ms ease-out;
+  &:active { transform: translateY(3px); border-bottom-width: 1px; }
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+@utility btn-3d-light {
+  border-bottom-width: 4px;
+  border-bottom-color: color-mix(in srgb, var(--color-ink) 18%, var(--color-line));
+  transition: transform 100ms ease-out, border-bottom-width 100ms ease-out;
+  &:active { transform: translateY(3px); border-bottom-width: 1.5px; }
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
 }
