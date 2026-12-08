@@ -86,9 +86,12 @@
      SkyFlyers ne fait rien passer si l'utilisateur a demandé moins d'animations. */
   /* Nuage qui dérive doucement de --drift px à gauche puis à droite (durée par nuage). */
   --animate-cloud-drift: cloud-drift 40s ease-in-out infinite alternate;
+  /* Grand nuage qui dérive de côté, monte un peu et gonfle à mi-chemin
+     (--drift, --rise et --grow choisis par nuage dans SkyBackground). */
   @keyframes cloud-drift {
-    from { transform: translateX(calc(var(--drift) * -1)); }
-    to   { transform: translateX(var(--drift)); }
+    from { transform: translate(calc(var(--drift) * -1), 0) scale(1); }
+    50%  { transform: translate(0, calc(var(--rise, 0px) * -1)) scale(var(--grow, 1)); }
+    to   { transform: translate(var(--drift), 0) scale(1); }
   }
   /* Petit nuage lointain qui traverse l'écran de droite à gauche, sans fin
      (durée et départ choisis par nuage dans SkyBackground). */
