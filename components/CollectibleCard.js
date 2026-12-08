@@ -8,7 +8,8 @@
  *
  * Recto : nom, valeur en points, photo, badge ailé, constructeur, 3 caractéristiques,
  *         date et lieu de la prise de vue, numéro dans la collection.
- * Verso : logo, histoire de l'avion, prise de vue, étiquette et badge du niveau.
+ * Verso : logo, histoire de l'avion (texte entier, qui défile dans son cadre
+ * s'il est long), prise de vue, étiquette et badge du niveau.
  *
  * Toucher la carte la retourne (rotation 3D de 0,5 s, coupée si l'utilisateur
  * a demandé moins d'animations dans les réglages de son téléphone).
@@ -240,11 +241,15 @@ function Back({ aircraft, capture, theme, numberLabel }) {
 
       <h2 className="font-display text-[27px] leading-7.5 font-bold uppercase">{aircraft.name}</h2>
 
-      <section className="flex flex-col gap-1">
+      {/* Histoire : prend la place libre de la carte ; si le texte est plus long,
+          il défile dans son cadre (barre de défilement fine, fondu en bas) */}
+      <section className="flex min-h-0 flex-1 flex-col gap-1">
         <h3 className="font-mono text-[11px] font-medium tracking-[0.06em] text-on-brand/65 uppercase">Son histoire</h3>
-        <p className="line-clamp-5 text-[13px] leading-[19px] text-on-brand/90">
-          {aircraft.description || 'Son histoire arrive bientôt dans le catalogue.'}
-        </p>
+        <div className="card-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain pr-1.5">
+          <p className="pb-3 text-[13px] leading-[19px] text-on-brand/90">
+            {aircraft.description || 'Son histoire arrive bientôt dans le catalogue.'}
+          </p>
+        </div>
         {/* Crédit obligatoire du résumé Wikipédia (le lien est sur la fiche avion) */}
         {aircraft.wikipedia_url && (
           <p className="font-mono text-[10.5px] text-on-brand/65">Texte : Wikipédia · CC BY-SA 4.0</p>
@@ -260,7 +265,7 @@ function Back({ aircraft, capture, theme, numberLabel }) {
       </section>
 
       {/* Niveau : écrit dans l'étiquette, illustré par le badge */}
-      <div className="mt-auto flex items-center justify-between">
+      <div className="flex items-center justify-between">
         <RarityTag rarity={aircraft.rarity} />
         <RarityBadge rarity={aircraft.rarity} width={64} decorative />
       </div>
