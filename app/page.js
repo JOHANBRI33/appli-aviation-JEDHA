@@ -9,6 +9,10 @@
 //   3. « Derniers ajouts » : les 4 derniers avions vus en vrai
 // La barre de navigation du bas est ajoutée par app/layout.js.
 //
+// Première visite (compte ou visiteur) : la présentation « Comment ça marche »
+// (components/WelcomeIntro.js, 4 pages) remplace l'accueil jusqu'à
+// « Commencer » ; un lien « Comment ça marche ? » en bas permet de la revoir.
+//
 // Visiteur sans compte : l'accueil présente l'appli (VisitorHome) et met en
 // avant « Identifier un avion » (/photo marche sans compte), avec
 // « Créer un compte » et « Se connecter » en dessous.
@@ -22,11 +26,14 @@ import { Suspense } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { connection } from 'next/server';
+import { cookies } from 'next/headers';
+import WelcomeIntro from '@/components/WelcomeIntro';
+import { INTRO_COOKIE } from '@/lib/intro';
 import SkyBackground from '@/components/SkyBackground';
 import LegalFooter from '@/components/LegalFooter';
 import {
   CameraIcon, WarehouseIcon, SearchIcon, CalendarIcon, ChevronRightIcon, TrophyIcon, RadarIcon,
-  CircleUserIcon, PlaneIcon, AwardIcon,
+  CircleUserIcon, InfoIcon,
 } from '@/components/icons';
 import HangarTile from '@/components/HangarTile';
 import { getCurrentUser, getMyProfile, getMyProfilePhotoUrl } from '@/lib/auth';
@@ -127,6 +134,11 @@ async function HomeContent() {
   // Prefetching ») et bute sur la vérification du jeton de session, qui lit
   // l'heure (erreur « blocking-prerender-current-time »).
   await connection();
+
+  // Première visite : la présentation « Comment ça marche », puis « Commencer »
+  // ouvre l'accueil (cookie posé par finishIntro, voir lib/intro.js)
+  if (!(await cookies()).get(INTRO_COOKIE)) return <WelcomeIntro />;
+
   const { visitor, pseudo, avatar, photoUrl, seen } = await getHomeData();
   if (visitor) return <VisitorHome />;
   if (!seen) return <HomeView pseudo={pseudo} avatar={avatar} photoUrl={photoUrl} />;
@@ -225,6 +237,8 @@ function HomeView({ pseudo = null, avatar = null, photoUrl = null, points = null
       </nav>
 
       {recent && <RecentCaptures recent={recent} />}
+
+      <HowItWorksLink />
     </>
   );
 }
@@ -267,14 +281,6 @@ function VisitorHome() {
         <span data-move="forward" className="inline-flex"><ChevronRightIcon className="h-5 w-5" /></span>
       </Link>
 
-      <section aria-labelledby="comment-ca-marche" className="flex flex-col gap-3 pt-6">
-        <h2 id="comment-ca-marche" className="typo-title-md text-ink">Comment ça marche</h2>
-        <ol className="flex flex-col gap-3 lg:grid lg:grid-cols-3">
-          <Step number={1} Icon={CameraIcon} title="Photographie" text="Au meeting, au bord des pistes ou dans le ciel." />
-          <Step number={2} Icon={PlaneIcon}  title="Découvre sa fiche" text="Son nom, son histoire et ses caractéristiques." />
-          <Step number={3} Icon={AwardIcon}  title="Collectionne" text="Avec un compte : ton Hangar, des points et des badges, de Bronze à Légendaire." />
-        </ol>
-      </section>
 
       <div className="flex flex-col items-center gap-1 pt-6">
         <Link
@@ -293,22 +299,22 @@ function VisitorHome() {
         <ActionCard href="/recherche"  Icon={SearchIcon}   title="Rechercher par type"  text="Fiches, constructeurs, caractéristiques" />
         <ActionCard href="/calendrier" Icon={CalendarIcon} title="Calendrier des shows" text="Meetings et shows aériens à venir" />
       </nav>
+
+      <HowItWorksLink />
     </>
   );
 }
 
-function Step({ number, Icon, title, text }) {
+/** Lien pour revoir la présentation de l'appli (app/bienvenue). */
+function HowItWorksLink() {
   return (
-    <li className="flex items-start gap-3.5 rounded-lg border border-line bg-surface-raised p-4">
-      <span className="flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-md bg-brand-blue-soft text-brand-blue">
-        <Icon className="h-[22px] w-[22px]" />
-      </span>
-      <span className="flex flex-col gap-0.5">
-        <span className="typo-data text-ink-muted">Étape {number}</span>
-        <span className="text-[17px] font-bold text-ink">{title}</span>
-        <span className="typo-body-sm text-ink-muted">{text}</span>
-      </span>
-    </li>
+    <Link
+      href="/bienvenue"
+      className="mx-auto mt-6 flex min-h-11 items-center gap-1.5 text-sm font-semibold text-brand-blue"
+    >
+      <InfoIcon className="h-4.5 w-4.5" />
+      Comment ça marche ?
+    </Link>
   );
 }
 
