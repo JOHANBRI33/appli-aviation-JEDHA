@@ -27,7 +27,7 @@ import { requireProfile } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { capturePoints } from '@/lib/points';
 import { selectCaptures } from '@/lib/captures';
-import { OR, ARGENT, BRONZE } from '@/lib/metaux';
+import { OR_VIF, ARGENT, CUIVRE, PODIUM_TINTS } from '@/lib/metaux';
 
 export const metadata = {
   title: 'Classement — Flight Hunter',
@@ -181,12 +181,13 @@ function FirstScanInvite() {
 // ─── Podium ──────────────────────────────────────────────────────────────────
 
 // Médaille de chaque rang (deux joueurs à égalité ont la même) : cadre et
-// pastille en métal (mêmes dégradés que la carte à collectionner, lib/metaux.js),
+// pastille en métal (lib/metaux.js : or plus jaune et bronze plus cuivré que sur la carte à
+// collectionner, pour bien les distinguer côte à côte),
 // fond clair de la même couleur ; chiffre foncé, blanc sur le bronze (plus sombre)
 const MEDALS = {
-  1: { metal: OR,     card: 'bg-rarity-or-soft',     text: 'text-rarity-or',     number: 'text-ink' },
-  2: { metal: ARGENT, card: 'bg-rarity-argent-soft', text: 'text-rarity-argent', number: 'text-ink' },
-  3: { metal: BRONZE, card: 'bg-rarity-bronze-soft', text: 'text-rarity-bronze', number: 'text-on-brand' },
+  1: { metal: OR_VIF, tint: PODIUM_TINTS.or,     text: 'text-rarity-or',     number: 'text-ink' },
+  2: { metal: ARGENT, tint: PODIUM_TINTS.argent, text: 'text-rarity-argent', number: 'text-ink' },
+  3: { metal: CUIVRE, tint: PODIUM_TINTS.cuivre, text: 'text-rarity-bronze', number: 'text-on-brand' },
 };
 
 // Place de chaque marche : 2e à gauche, 1er au milieu (plus haut), 3e à droite.
@@ -213,8 +214,8 @@ function Podium({ rows, myName }) {
           >
             <div
               className={`podium-shine relative flex flex-col items-center gap-1.5 rounded-[19px] px-2 pb-3.5
-                          text-center ${STEPS[index].height} ${medal.card}`}
-              style={{ '--shine-delay': STEPS[index].shine }}
+                          text-center ${STEPS[index].height}`}
+              style={{ '--shine-delay': STEPS[index].shine, backgroundColor: medal.tint }}
             >
               {row.rank === 1 && <Sparkles />}
 
