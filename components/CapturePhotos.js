@@ -4,7 +4,7 @@
  * components/CapturePhotos.js — galerie d'un avion vu en vrai (fiche ouverte
  * depuis le Hangar)
  *
- * Jusqu'à 5 photos privées (adresses signées valables 1 h, fournies par la
+ * Jusqu'à 3 photos privées (la base en accepte 5) (adresses signées valables 1 h, fournies par la
  * page). Pour chacune : « Choisir comme couverture », « Supprimer cette photo ».
  * La couverture ne se supprime pas : bouton désactivé, avec l'explication.
  * Server Actions : app/avions/[id]/actions.js.

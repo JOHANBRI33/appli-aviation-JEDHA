@@ -11,10 +11,13 @@
  *   1b. 'choosing' : plusieurs photos → miniatures, badge « La plus nette »
  *                  (netteté seule, lib/qualite-photo.js) et indices ; la plus
  *                  nette est proposée, l'utilisateur peut en toucher une autre.
- *                  Appareil photo : chaque photo prise revient ici, pour en
- *                  prendre d'autres (« Une autre photo », 10 au plus) avant
- *                  de lancer l'analyse. Une seule photo de la galerie passe
- *                  directement à 2.
+ *                  Appareil photo : appareil photo intégré en rafale
+ *                  (CameraBurst.js : un appui = une photo, doigt maintenu =
+ *                  rafale, 10 au plus, sans « Reprendre / Utiliser » entre
+ *                  deux photos), puis « Terminer » arrive ici ; « Une autre
+ *                  photo » le rouvre pour compléter la série. S'il ne s'ouvre
+ *                  pas : appareil photo du téléphone, une photo à la fois.
+ *                  Une seule photo de la galerie passe directement à 2.
  *   1c. 'locating' : photo qui vient d'être prise (appareil photo, moins de
  *                  10 min) et position jamais demandée → « Utiliser ta
  *                  position ? » (pour reconnaître les avions qui passent
@@ -34,7 +37,7 @@
  *                    Seul un avion proposé par Gemini rapporte des points
  *                    (lib/points.js) ; un avion trouvé par la recherche
  *                    entre au Hangar avec 0 point.
- *                  - « Mes photos » : photos gardées (1 à 5, réduites à
+ *                  - « Mes photos » : photos gardées (1 à 3, réduites à
  *                    1024 px) et couverture ; les autres ne sont jamais envoyées
  *   4. 'error'   : message d'erreur et bouton pour réessayer
  *   5. 'quota'   : un visiteur a atteint la limite d'analyses (lib/quota.js)
@@ -76,7 +79,8 @@ import CountUp from '@/components/CountUp';
 import Confetti from '@/components/Confetti';
 import { loginUrl } from '@/lib/redirection';
 import { MAX_PHOTOS_PER_CAPTURE, newAttemptId, saveSeenCapture } from '@/lib/enregistrer-capture';
-import { analysePhoto, sharpestIndex } from '@/lib/qualite-photo';
+import { analysePhoto, sharpestIndex, sharpestKeys } from '@/lib/qualite-photo';
+import CameraBurst from './CameraBurst';
 import {
   candidateKey, isCatalogueId, isConfident, levelText, proposedCatalogueIds,
 } from '@/lib/niveaux-identification';
@@ -314,7 +318,7 @@ export default function PhotoClient({ resume = false, loggedIn = false, catalogu
   const [series, setSeries]     = useState([]);
   const [sentKey, setSentKey]   = useState(null);   // photo envoyée à Gemini
   const [sentByUser, setSentByUser] = useState(false); // l'utilisateur a touché une autre miniature
-  const [keptKeys, setKeptKeys] = useState([]);     // photos gardées (1 à 5)
+  const [keptKeys, setKeptKeys] = useState([]);     // photos gardées (1 à 3)
   const [coverKey, setCoverKey] = useState(null);   // photo de couverture
   const [sentBlob, setSentBlob] = useState(null);   // photo réduite à 1600 px, gardée pour « Réessayer »
   const [preview, setPreview]   = useState(null);   // URL blob de la photo envoyée
@@ -329,7 +333,12 @@ export default function PhotoClient({ resume = false, loggedIn = false, catalogu
   const [canRetry, setCanRetry] = useState(true);   // false : réessayer ne servirait à rien (limite)
   const [autoSave, setAutoSave] = useState(false);  // retour d'un visiteur : ajout sans retoucher
 
-  // Deux champs fichier : l'un ouvre l'appareil photo, l'autre la galerie
+  // Appareil photo intégré en rafale (CameraBurst) : null fermé, 'new' pour
+  // une nouvelle série, 'append' pour compléter la série en cours
+  const [cameraMode, setCameraMode] = useState(null);
+
+  // Deux champs fichier : l'un ouvre l'appareil photo du téléphone (secours
+  // si l'appareil photo intégré ne s'ouvre pas), l'autre la galerie
   const cameraInputRef  = useRef(null);
   const galleryInputRef = useRef(null);
   // Permet d'annuler l'envoi en cours (bouton « Annuler » de l'analyse)
@@ -583,13 +592,14 @@ export default function PhotoClient({ resume = false, loggedIn = false, catalogu
         return;
       }
 
-      // Photos gardées par défaut : la plus nette, aussi en couverture
-      // (sinon la photo envoyée, si les scores ne sont pas encore prêts)
+      // Photos gardées par défaut : les plus nettes (3 au plus, voir
+      // sharpestKeys), la plus nette en couverture ; sinon la photo envoyée,
+      // si les scores ne sont pas encore prêts. L'utilisateur peut changer.
       const current = seriesRef.current;
-      const sharpest = sharpestIndex(current);
-      const defaultKey = sharpest >= 0 ? current[sharpest].key : sentKeyRef.current;
-      setKeptKeys([defaultKey]);
-      setCoverKey(defaultKey);
+      const keys = sharpestKeys(current, MAX_KEPT);
+      const defaultKeys = keys.length > 0 ? keys : [sentKeyRef.current];
+      setKeptKeys(defaultKeys);
+      setCoverKey(defaultKeys[0]);
       setResult(data);
       setStep('result');
     } finally {
@@ -632,8 +642,16 @@ export default function PhotoClient({ resume = false, loggedIn = false, catalogu
   /** « Scanner un autre avion » après un ajout : rouvre directement l'appareil photo. */
   function scanAgain() {
     restart();
-    // Appelé dans le geste de l'utilisateur (clic) : le navigateur l'autorise
-    cameraInputRef.current?.click();
+    setCameraMode('new');
+  }
+
+  /** Photos prises avec l'appareil photo intégré (rafale). */
+  function onBurstDone(files) {
+    const mode = cameraMode;
+    setCameraMode(null);
+    if (files.length === 0) return;
+    if (mode === 'append') appendFiles(files, true);
+    else startSeries(files, true);
   }
 
   // Photo proposée à l'envoi : la plus nette, tant que l'utilisateur n'en a
@@ -658,7 +676,7 @@ export default function PhotoClient({ resume = false, loggedIn = false, catalogu
     return photos;
   }
 
-  /** Coche ou décoche une photo gardée (1 à 5 ; la couverture suit). */
+  /** Coche ou décoche une photo gardée (1 à 3 ; la couverture suit). */
   function toggleKept(key) {
     if (keptKeys.includes(key)) {
       if (keptKeys.length === 1) return;                 // au moins une photo
@@ -729,9 +747,24 @@ export default function PhotoClient({ resume = false, loggedIn = false, catalogu
         onChange={onFileChange}
       />
 
+      {/* Appareil photo intégré : plein écran, au-dessus de l'étape en cours */}
+      {cameraMode && (
+        <CameraBurst
+          max={MAX_SERIES}
+          already={cameraMode === 'append' ? series.length : 0}
+          onDone={onBurstDone}
+          onCancel={() => setCameraMode(null)}
+          onNativeCamera={() => {
+            setCameraMode(null);
+            // Appelé dans le geste de l'utilisateur (clic) : le navigateur l'autorise
+            cameraInputRef.current?.click();
+          }}
+        />
+      )}
+
       {step === 'idle' && (
         <IdleView
-          onCamera={() => cameraInputRef.current?.click()}
+          onCamera={() => setCameraMode('new')}
           onGallery={() => galleryInputRef.current?.click()}
           onDropFiles={startSeries}
         />
@@ -745,7 +778,7 @@ export default function PhotoClient({ resume = false, loggedIn = false, catalogu
           notice={notice}
           canAddMore={series.length < MAX_SERIES}
           onSelect={key => { setSentKey(key); setSentByUser(true); }}
-          onAddCamera={() => cameraInputRef.current?.click()}
+          onAddCamera={() => setCameraMode('append')}
           onAddGallery={() => galleryInputRef.current?.click()}
           onIdentify={() => {
             const item = series.find(other => other.key === proposedSentKey);
@@ -1120,7 +1153,7 @@ function QualityHints({ item, isBest }) {
 // ─── Mes photos : celles à garder et la couverture ──────────────────────────
 
 /**
- * Après le résultat : l'utilisateur coche les photos à garder (1 à 5) et
+ * Après le résultat : l'utilisateur coche les photos à garder (1 à 3) et
  * choisit sa couverture (étoile). Par défaut, la plus nette, en couverture.
  * Les photos non cochées ne sont jamais envoyées.
  */
@@ -1305,9 +1338,9 @@ function AircraftResult({
       return;
     }
     if (saved.status === 'gallery-full') {
-      // Avion déjà vu : 5 photos au plus dans sa galerie, rien n'a été envoyé
+      // Avion déjà vu : 3 photos au plus dans sa galerie, rien n'a été envoyé
       setSaveError(saved.room === 0
-        ? 'Tu as déjà 5 photos de cet avion. Supprimes-en depuis sa fiche dans ton Hangar pour en ajouter.'
+        ? `Tu as déjà ${MAX_KEPT} photos de cet avion. Supprimes-en depuis sa fiche dans ton Hangar pour en ajouter.`
         : `Tu as déjà vu cet avion : il reste de la place pour ${saved.room} photo${saved.room > 1 ? 's' : ''} dans sa galerie. Décoche des photos et réessaie.`);
       setSaveStep('idle');
       return;
@@ -1406,7 +1439,7 @@ function AircraftResult({
           </p>
         )}
 
-        {/* Mes photos : celles à garder (1 à 5) et la couverture */}
+        {/* Mes photos : celles à garder (1 à 3) et la couverture */}
         {canAdd && <KeepPhotos choice={photoChoice} />}
 
         {canAdd ? (
