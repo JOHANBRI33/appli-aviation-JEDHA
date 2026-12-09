@@ -66,7 +66,9 @@ export default function BottomNav() {
           <Tab key={tab.href} {...tab} active={isActive(pathname, tab.href)} />
         ))}
 
-        {/* Bouton Scanner : rond bleu au centre, avec un halo qui respire (scan-halo) */}
+        {/* Bouton Scanner : rond bleu au centre, avec un halo qui respire (scan-halo).
+            Caché sur l'accueil, qui a déjà son gros bouton Scanner (ScanHero). */}
+        {pathname !== '/' && (
         <Link
           href="/photo"
           aria-label="Scanner un avion"
@@ -75,6 +77,7 @@ export default function BottomNav() {
         >
           <CameraIcon className="h-6 w-6" />
         </Link>
+        )}
 
         {RIGHT_TABS.map(tab => (
           <Tab key={tab.href} {...tab} active={isActive(pathname, tab.href)} />
