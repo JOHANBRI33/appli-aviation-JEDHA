@@ -11,7 +11,8 @@
  * (nervures de la voûte, bardage, portes coulissantes et leur rail, enseigne
  * « HANGAR 1 », vitres et rambarde de la tour, feu de l'antenne, manche à air
  * rayée, hublots et roues des avions, buissons) : c'est un décor, le texte et
- * les cartes du Hangar passent devant et restent lisibles. Rien ne bouge.
+ * les cartes du Hangar passent devant et restent lisibles. Seuls les feux de
+ * bord de la piste bougent : ils s'allument du bas vers le haut, en boucle.
  * Utilisé par SkyBackground (prop scene="aerodrome"), jamais seul.
  *
  * La scène est posée derrière les badges quand on ouvre le Hangar : le haut du
@@ -211,6 +212,57 @@ function thresholdBars(runway) {
   return bars;
 }
 
+/*
+ * Feux de bord de piste : une rangée de petites lampes de chaque côté de la
+ * piste principale, plus petites et plus serrées vers l'horizon. Elles
+ * s'allument l'une après l'autre du bas vers le haut, en boucle (comme les
+ * feux à éclats d'une approche) : chaque paire a un retard un peu plus grand
+ * que celle d'en dessous. Animation CSS (animate-runway-chase) avec
+ * motion-safe: : si l'utilisateur a demandé moins d'animations, elles
+ * restent simplement allumées.
+ */
+const LIGHT_CYCLE_S = 2.4;
+
+function edgeLights(runway) {
+  const lights = [];
+  let y = 10;
+  let gap = 9;
+  while (y < VIEW_H - 8) {
+    const scale = (y - runway.vy) / (VIEW_H - runway.vy);
+    const inset = 3 + 5 * scale;
+    lights.push({
+      y,
+      left: edgeX(runway, runway.left, y) + inset,
+      right: edgeX(runway, runway.right, y) - inset,
+      r: 1.3 + 3 * scale,
+    });
+    y += gap;
+    gap *= 1.18;
+  }
+  // Retard : la lampe du bas s'allume la première, puis on remonte vers l'horizon
+  return lights.map((light, i) => ({
+    ...light,
+    delay: ((lights.length - 1 - i) * LIGHT_CYCLE_S) / lights.length,
+  }));
+}
+
+const LIGHT = 'color-mix(in srgb, var(--color-reward) 40%, white)';
+const LIGHT_GLOW = 'color-mix(in srgb, var(--color-reward) 35%, white)';
+
+function RunwayLights() {
+  return edgeLights(MAIN).flatMap(light => [light.left, light.right].map((x, side) => (
+    <g
+      key={`${light.y}-${side}`}
+      className="motion-safe:animate-runway-chase"
+      style={{ animationDelay: `${light.delay.toFixed(2)}s` }}
+    >
+      {/* Halo autour de la lampe, puis la lampe elle-même */}
+      <circle cx={x.toFixed(1)} cy={light.y.toFixed(1)} r={(light.r * 2.6).toFixed(1)} style={{ fill: LIGHT_GLOW }} opacity="0.5" />
+      <circle cx={x.toFixed(1)} cy={light.y.toFixed(1)} r={light.r.toFixed(1)} style={{ fill: LIGHT }} />
+    </g>
+  )));
+}
+
 function RunwaysInPerspective() {
   return (
     <svg
@@ -239,6 +291,8 @@ function RunwaysInPerspective() {
       {thresholdBars(MAIN).map((points, i) => (
         <polygon key={i} points={points} style={{ fill: 'var(--color-cloud)' }} opacity="0.8" />
       ))}
+
+      <RunwayLights />
     </svg>
   );
 }
