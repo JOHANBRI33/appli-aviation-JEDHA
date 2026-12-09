@@ -88,8 +88,9 @@ export default function ConfidentialitePage() {
       <LegalSection title="Dans ton téléphone">
         <p>
           L&apos;appli utilise uniquement des cookies nécessaires à son fonctionnement : ceux qui te gardent
-          connecté, et deux cookies courts qui te ramènent à la bonne page après l&apos;inscription ou un
-          changement de mot de passe. Ils ne demandent pas ton accord, car l&apos;appli ne marche pas sans eux.
+          connecté, deux cookies courts qui te ramènent à la bonne page après l&apos;inscription ou un
+          changement de mot de passe, et un cookie qui retient que tu as déjà vu la présentation de l&apos;appli
+          (pendant un an). Ils ne demandent pas ton accord, car l&apos;appli ne marche pas sans eux.
         </p>
         <p>Ton navigateur garde aussi :</p>
         <ul>
