@@ -1,12 +1,14 @@
 // app/page.js — accueil de Flight Hunter (Server Component)
 //
-// Maquette : écran « 02 · Accueil » du Figma « Écrans MVP ».
-//   1. en-tête : « Bonjour <pseudo> », la pastille de points et le bouton
-//      rond « Mon compte » (photo, avatar ou initiale : components/Avatar.js)
-//   2. les 4 entrées de l'appli sous forme de cartes. Scanner est la seule
-//      en bleu, c'est l'action principale. Sous « Mon Hangar », les vrais
-//      compteurs (« 12 avions · 3 badges »)
-//   3. « Derniers ajouts » : les 4 derniers avions vus en vrai
+// Maquette : piste B de « Flight Hunter — Nouvel accueil » (09/12/2026).
+//   1. logo et rond « Mon compte » (photo, avatar ou initiale : components/Avatar.js),
+//      puis « Bonjour <pseudo> »
+//   2. bande de stats : points, avions vus, place au classement (get_leaderboard)
+//   3. le gros bouton rond Scanner, façon Shazam (components/ScanHero.js),
+//      seule action principale de l'écran, et « Importer une photo »
+//   4. le menu en icônes rondes : Hangar, Classement, Calendrier, Ciel
+//   5. le prochain meeting et son compte à rebours (lib/evenements.js)
+//   6. « Derniers ajouts » : les 4 derniers avions vus en vrai
 // La barre de navigation du bas est ajoutée par app/layout.js.
 //
 // Première visite (compte ou visiteur) : la présentation « Comment ça marche »
@@ -14,7 +16,7 @@
 // « Commencer » ; un lien « Comment ça marche ? » en bas permet de la revoir.
 //
 // Visiteur sans compte : l'accueil présente l'appli (VisitorHome) et met en
-// avant « Identifier un avion » (/photo marche sans compte), avec
+// avant le même gros bouton rond (« Identifier », /photo marche sans compte), avec
 // « Créer un compte » et « Se connecter » en dessous.
 //
 // La session et le Hangar se lisent dans un seul bloc <Suspense> (cookies,
@@ -30,9 +32,11 @@ import { cookies } from 'next/headers';
 import WelcomeIntro from '@/components/WelcomeIntro';
 import { INTRO_COOKIE } from '@/lib/intro';
 import SkyBackground from '@/components/SkyBackground';
+import ScanHero from '@/components/ScanHero';
+import { getUpcomingEvents } from '@/lib/evenements';
 import LegalFooter from '@/components/LegalFooter';
 import {
-  CameraIcon, WarehouseIcon, SearchIcon, CalendarIcon, ChevronRightIcon, TrophyIcon, RadarIcon,
+  WarehouseIcon, SearchIcon, CalendarIcon, ChevronRightIcon, TrophyIcon, RadarIcon,
   CircleUserIcon, InfoIcon,
 } from '@/components/icons';
 import HangarTile from '@/components/HangarTile';
@@ -40,7 +44,7 @@ import { getCurrentUser, getMyProfile, getMyProfilePhotoUrl } from '@/lib/auth';
 import Avatar from '@/components/Avatar';
 import { getMyCaptures, signPhotoUrls } from '@/lib/captures';
 import { createClient } from '@/lib/supabase/server';
-import { capturePoints, earnsPoints } from '@/lib/points';
+import { capturePoints } from '@/lib/points';
 
 const RECENT_COUNT = 4;
 const numberFr = new Intl.NumberFormat('fr-FR');
@@ -98,16 +102,6 @@ function totalPoints(seen) {
   return seen.reduce((total, { capture, aircraft }) => total + capturePoints(capture, aircraft.rarity), 0);
 }
 
-/**
- * Niveaux de badge obtenus : raretés différentes parmi les avions vus (0 à 5),
- * sans les avions à 0 point (choisis hors des candidats de Gemini, earnsPoints).
- */
-function badgesEarned(seen) {
-  return new Set(
-    seen.filter(({ capture }) => earnsPoints(capture)).map(({ aircraft }) => aircraft.rarity).filter(Boolean),
-  ).size;
-}
-
 export default function Home() {
   return (
     <main className="relative mx-auto flex w-full max-w-md flex-1 flex-col px-6 pt-3 pb-8 lg:max-w-3xl lg:pt-8">
@@ -141,7 +135,15 @@ async function HomeContent() {
 
   const { visitor, pseudo, avatar, photoUrl, seen } = await getHomeData();
   if (visitor) return <VisitorHome />;
-  if (!seen) return <HomeView pseudo={pseudo} avatar={avatar} photoUrl={photoUrl} />;
+
+  // Place au classement et prochain meeting, lus en même temps ; une panne
+  // de l'un ou de l'autre n'empêche pas l'accueil de s'afficher.
+  const [rank, nextEvent] = await Promise.all([
+    seen?.length ? getMyRank(pseudo) : null,
+    getUpcomingEvents().then(nextMeeting).catch(error => { console.error(error); return null; }),
+  ]);
+
+  if (!seen) return <HomeView pseudo={pseudo} avatar={avatar} photoUrl={photoUrl} nextEvent={nextEvent} />;
 
   const recent = seen.slice(0, RECENT_COUNT);
   // Adresses temporaires des photos de l'utilisateur, en un seul appel
@@ -153,7 +155,9 @@ async function HomeContent() {
       avatar={avatar}
       photoUrl={photoUrl}
       points={totalPoints(seen)}
-      hangarText={hangarSummary(seen)}
+      seenCount={seen.length}
+      rank={rank}
+      nextEvent={nextEvent}
       recent={recent.map(({ capture, aircraft }) => ({
         id: capture.id,
         aircraft,
@@ -163,83 +167,156 @@ async function HomeContent() {
   );
 }
 
-/** Sous-titre de la carte « Mon Hangar » : « 12 avions · 3 badges ». */
-function hangarSummary(seen) {
-  if (seen.length === 0) return 'Aucun avion vu pour l’instant';
-  const planes = seen.length;
-  const badges = badgesEarned(seen);
-  return `${planes} avion${planes > 1 ? 's' : ''} · ${badges} badge${badges > 1 ? 's' : ''}`;
+/**
+ * Place de l'utilisateur au classement (get_leaderboard, 100 premiers ; même
+ * rang pour les ex aequo, comme sur /classement). null hors des 100 premiers
+ * ou si le classement ne répond pas : la case affiche alors « — ».
+ */
+async function getMyRank(pseudo) {
+  if (!pseudo) return null;
+  try {
+    const supabase = await createClient();
+    const { data, error } = await supabase.rpc('get_leaderboard', { max_rows: 100 });
+    if (error) throw error;
+    let rank = 0;
+    for (const [index, row] of data.entries()) {
+      if (index === 0 || row.score !== data[index - 1].score) rank = index + 1;
+      if (row.username.toLowerCase() === pseudo.toLowerCase()) return rank;
+    }
+    return null;
+  } catch (error) {
+    console.error('Classement illisible :', error);
+    return null;
+  }
+}
+
+const MONTHS_SHORT = ['JANV.', 'FÉVR.', 'MARS', 'AVR.', 'MAI', 'JUIN', 'JUIL.', 'AOÛT', 'SEPT.', 'OCT.', 'NOV.', 'DÉC.'];
+
+/**
+ * Le prochain meeting (même ordre que /calendrier) et son compte à rebours,
+ * calculé à l'heure de Paris : « J-12 », « AUJ. » pendant le meeting, ou le
+ * mois seul quand les dates ne sont pas encore annoncées.
+ */
+function nextMeeting(events) {
+  const sorted = [...events].sort(
+    (a, b) => a.season - b.season || a.month - b.month || (a.start ?? '').localeCompare(b.start ?? ''),
+  );
+  const event = sorted[0];
+  if (!event) return null;
+
+  const month = MONTHS_SHORT[event.month - 1] ?? '';
+  if (!event.start) return { ...event, countdown: month, dateLabel: String(event.season) };
+
+  const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
+  const days = Math.round((Date.parse(event.start) - Date.parse(today)) / 86_400_000);
+  const dateLabel = `${Number(event.start.slice(8, 10))} ${MONTHS_SHORT[Number(event.start.slice(5, 7)) - 1]}`;
+  return { ...event, countdown: days > 0 ? `J-${days}` : 'AUJ.', dateLabel };
 }
 
 /**
- * L'écran d'accueil. Sans données (pendant le chargement, ou si le Hangar
- * est illisible) : pas de pseudo, pas de points, pas de derniers ajouts.
+ * L'écran d'accueil d'un compte (piste B de la maquette « Nouvel accueil ») :
+ * logo et « Mon compte », « Bonjour pseudo », la bande de stats (points,
+ * avions vus, classement), le gros bouton rond Scanner, le menu en icônes
+ * rondes, le prochain meeting, puis les derniers ajouts. Sans données (Hangar
+ * illisible) : pas de stats ni de derniers ajouts.
  */
-function HomeView({ pseudo = null, avatar = null, photoUrl = null, points = null, hangarText = 'Ta collection d’avions', recent = null }) {
+function HomeView({ pseudo = null, avatar = null, photoUrl = null, points = null, seenCount = 0, rank = null, nextEvent = null, recent = null }) {
   return (
-    <>
-      {/* En-tête : pseudo et pastille de points */}
-      <header className="flex items-start justify-between gap-3 pb-5">
-        <div className="flex min-w-0 flex-col gap-0.5">
-          <h1 className="typo-title-lg truncate text-ink">{pseudo ? `Bonjour ${pseudo}` : 'Bonjour'}</h1>
-          <p className="text-sm text-ink-muted">Prêt pour le prochain meeting ?</p>
-        </div>
-
-        <div className="flex shrink-0 items-center gap-1">
-          {points !== null && (
-            <Link
-              href="/hangar"
-              className="flex shrink-0 items-baseline gap-1 rounded-full bg-reward-soft px-3 py-1.5 text-reward-text"
-            >
-              <span className="font-mono text-sm font-bold">{numberFr.format(points)}</span>
-              <span className="font-mono text-xs font-medium">pts</span>
-              <span className="sr-only">au total, voir mon Hangar</span>
-            </Link>
-          )}
-          {/* Mon compte (sur ordinateur, il est dans la barre du haut) */}
-          <Link
-            href="/compte"
-            aria-label="Mon compte"
-            title="Mon compte"
-            className="-mr-2 flex h-11 w-11 items-center justify-center rounded-full text-brand-navy
-                       active:bg-brand-blue-soft lg:hidden"
-          >
-            {pseudo
-              ? <Avatar photoUrl={photoUrl} avatar={avatar} username={pseudo} size={36} />
-              : <CircleUserIcon className="h-7 w-7" />}
-          </Link>
-        </div>
+    <div className="flex flex-col gap-4.5">
+      {/* Logo et « Mon compte » (sur ordinateur, il est dans la barre du haut) */}
+      <header className="flex items-center justify-between gap-3">
+        <span className="flex items-center gap-2.5 lg:hidden">
+          <Image src="/logo-flight-hunter.png" alt="" width={52} height={30} />
+          <span className="font-display text-xl font-bold text-ink uppercase">Flight Hunter</span>
+        </span>
+        <Link
+          href="/compte"
+          aria-label="Mon compte"
+          title="Mon compte"
+          className="-mr-1 flex h-11 w-11 items-center justify-center rounded-full text-brand-navy active:bg-brand-blue-soft lg:hidden"
+        >
+          {pseudo
+            ? <Avatar photoUrl={photoUrl} avatar={avatar} username={pseudo} size={40} />
+            : <CircleUserIcon className="h-8 w-8" />}
+        </Link>
       </header>
 
-      <nav aria-label="Accès rapides" className="flex flex-col gap-3 lg:grid lg:grid-cols-2">
-        {/* Carte principale : Scanner un avion */}
-        <Link
-          href="/photo"
-          className="flex items-center gap-3.5 rounded-lg bg-brand-blue px-[18px] py-[22px]
-                     text-on-brand active:bg-brand-blue-strong lg:col-span-2 btn-3d btn-shine btn-icon-move"
-        >
-          <span className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-md bg-brand-blue-strong">
-            <span data-move="tilt" className="inline-flex"><CameraIcon className="h-[26px] w-[26px]" /></span>
-          </span>
-          <span className="flex flex-1 flex-col gap-0.5">
-            <span className="text-xl font-bold">Scanner un avion</span>
-            <span className="typo-body-sm opacity-90">Prends-le en photo ou importe celle de ton appareil</span>
-          </span>
-          <span data-move="forward" className="inline-flex"><ChevronRightIcon className="h-5 w-5" /></span>
-        </Link>
+      <h1 className="typo-title-lg truncate text-ink">{pseudo ? `Bonjour ${pseudo}` : 'Bonjour'}</h1>
 
-        <ActionCard href="/hangar"     Icon={WarehouseIcon} title="Mon Hangar"           text={hangarText} />
-        <ActionCard href="/recherche"  Icon={SearchIcon}    title="Rechercher par type"  text="Fiches, constructeurs, caractéristiques" />
-        <ActionCard href="/calendrier" Icon={CalendarIcon}  title="Calendrier des shows" text="Meetings et shows aériens à venir" />
-        <ActionCard href="/classement" Icon={TrophyIcon}    title="Classement"           text="Ta place parmi les chasseurs d’avions" />
-        {/* 5e carte : sur toute la largeur de la grille de l'ordinateur */}
-        <ActionCard href="/ciel"       Icon={RadarIcon}     title="Le ciel autour de moi" text="Les avions en vol à 50 km, en direct" className="lg:col-span-2" />
+      {/* Bande de stats : chaque case mène à son écran */}
+      {points !== null && (
+        <div className="grid grid-cols-3 rounded-lg border border-line bg-surface-raised py-3 text-center">
+          <Stat href="/hangar" value={numberFr.format(points)} label="Points" reward />
+          <Stat href="/hangar" value={numberFr.format(seenCount)} label="Avions vus" divided />
+          <Stat href="/classement" value={rank ? `${rank}e` : '—'} label="Classement" />
+        </div>
+      )}
+
+      <ScanHero text="Un avion passe ? Prends-le en photo." />
+
+      {/* Menu : les autres écrans, en icônes rondes (Recherche est dans la barre du bas) */}
+      <nav aria-label="Accès rapides" className="grid grid-cols-4 gap-2">
+        <MenuIcon href="/hangar"     Icon={WarehouseIcon} label="Hangar"     tone="navy" />
+        <MenuIcon href="/classement" Icon={TrophyIcon}    label="Classement" tone="reward" />
+        <MenuIcon href="/calendrier" Icon={CalendarIcon}  label="Calendrier" />
+        <MenuIcon href="/ciel"       Icon={RadarIcon}     label="Ciel" />
       </nav>
 
-      {recent && <RecentCaptures recent={recent} />}
+      {nextEvent && <NextMeetingCard event={nextEvent} />}
+
+      {recent && recent.length > 0 && <RecentCaptures recent={recent} />}
 
       <HowItWorksLink />
-    </>
+    </div>
+  );
+}
+
+/** Une case de la bande de stats. reward : chiffre orange (les points). */
+function Stat({ href, value, label, reward = false, divided = false }) {
+  return (
+    <Link href={href} className={`flex flex-col gap-0.5 ${divided ? 'border-x border-line' : ''}`}>
+      <span className={`font-display text-[26px] leading-7 font-bold ${reward ? 'text-reward' : 'text-ink'}`}>{value}</span>
+      <span className="font-mono text-[11px] font-medium text-ink-muted uppercase">{label}</span>
+    </Link>
+  );
+}
+
+const MENU_TONES = {
+  navy: 'bg-brand-navy text-on-brand border-brand-navy',
+  reward: 'bg-reward-soft text-reward-text border-line',
+  blue: 'bg-surface-raised text-brand-blue border-line',
+};
+
+/** Une entrée du menu : grande icône dans un carré arrondi, et son nom dessous. */
+function MenuIcon({ href, Icon, label, tone = 'blue' }) {
+  return (
+    <Link href={href} className="flex flex-col items-center gap-1.5 text-[13px] font-semibold text-ink btn-press">
+      <span className={`flex h-16 w-16 items-center justify-center rounded-[20px] border ${MENU_TONES[tone]}`}>
+        <Icon className="h-7 w-7" />
+      </span>
+      {label}
+    </Link>
+  );
+}
+
+/** Le prochain meeting, avec son compte à rebours ; ouvre le Calendrier. */
+function NextMeetingCard({ event }) {
+  return (
+    <Link
+      href="/calendrier"
+      className="flex items-center gap-3.5 rounded-lg border border-line bg-surface-raised px-4 py-3.5 btn-3d-light btn-fill"
+    >
+      <span className="flex h-15 w-14 shrink-0 flex-col items-center justify-center rounded-md bg-brand-navy text-on-brand">
+        <span className="font-display text-2xl leading-6 font-bold">{event.countdown}</span>
+        <span className="font-mono text-[10px]">{event.dateLabel}</span>
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="font-mono text-[11px] font-medium text-ink-muted uppercase">Prochain meeting</span>
+        <span className="truncate font-bold text-ink">{event.name}</span>
+        {event.place && <span className="truncate text-[13px] text-ink-muted">{event.place}</span>}
+      </span>
+      <ChevronRightIcon className="h-5 w-5 shrink-0 text-ink-muted" />
+    </Link>
   );
 }
 
@@ -265,21 +342,8 @@ function VisitorHome() {
         </div>
       </header>
 
-      {/* Action principale : sans compte */}
-      <Link
-        href="/photo"
-        className="flex items-center gap-3.5 rounded-lg bg-brand-blue px-[18px] py-[22px]
-                   text-on-brand active:bg-brand-blue-strong btn-3d btn-shine btn-icon-move"
-      >
-        <span className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-md bg-brand-blue-strong">
-          <span data-move="tilt" className="inline-flex"><CameraIcon className="h-[26px] w-[26px]" /></span>
-        </span>
-        <span className="flex flex-1 flex-col gap-0.5">
-          <span className="text-xl font-bold">Identifier un avion</span>
-          <span className="typo-body-sm opacity-90">Sans compte : prends-le en photo ou importe la tienne</span>
-        </span>
-        <span data-move="forward" className="inline-flex"><ChevronRightIcon className="h-5 w-5" /></span>
-      </Link>
+      {/* Action principale : sans compte, le gros bouton rond comme pour un compte */}
+      <ScanHero label="Identifier" text="Sans compte : prends un avion en photo." />
 
 
       <div className="flex flex-col items-center gap-1 pt-6">

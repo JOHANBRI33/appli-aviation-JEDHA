@@ -75,6 +75,14 @@
      pour montrer qu'il se touche. Deux fois seulement : un clignotement sans fin
      gêne la lecture. Toujours avec motion-safe: (rien si l'utilisateur a
      demandé moins d'animations). */
+  /* Ondes radar autour du gros bouton Scanner de l'accueil (ScanHero) : en
+     boucle, toujours avec motion-safe:. */
+  --animate-scan-ring: scan-ring 2.4s ease-out infinite;
+  @keyframes scan-ring {
+    0%   { transform: scale(0.8); opacity: 0.6; }
+    100% { transform: scale(1.35); opacity: 0; }
+  }
+
   --animate-halo: halo 1.6s ease-out 0.4s 2;
   @keyframes halo {
     0%   { box-shadow: 0 0 0 0 rgb(30 91 255 / 0.45); }
