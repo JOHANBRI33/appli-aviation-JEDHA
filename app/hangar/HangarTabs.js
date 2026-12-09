@@ -75,8 +75,13 @@ export default function HangarTabs({ seen, collection, afterTabs = null }) {
 
   return (
     <div className="flex flex-col gap-4.5">
-      {/* Sélecteur d'onglets */}
-      <div role="tablist" aria-label="Avions du Hangar" className="flex gap-1 rounded-md bg-line p-1">
+      {/* Sélecteur d'onglets : fond blanc et contour bleu, pour se détacher du
+          ciel et du décor (le fond gris se fondait dans le reste) */}
+      <div
+        role="tablist"
+        aria-label="Avions du Hangar"
+        className="flex gap-1 rounded-md border-2 border-brand-blue/45 bg-surface-raised p-1"
+      >
         {tabs.map(({ id, label }) => {
           const active = tab === id;
           return (
@@ -92,7 +97,7 @@ export default function HangarTabs({ seen, collection, afterTabs = null }) {
                           ${active
                             // Onglet actif en bleu (charte : brand-blue = onglet actif), bien visible sur le ciel
                             ? 'gloss bg-brand-blue font-semibold text-on-brand shadow-tab'
-                            : 'font-medium text-ink'}`}
+                            : 'font-medium text-brand-navy'}`}
             >
               {label}
             </button>
