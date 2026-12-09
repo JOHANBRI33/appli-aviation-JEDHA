@@ -62,7 +62,9 @@ export default function ConfidentialitePage() {
       <LegalSection title="Les photos que tu analyses">
         <p>
           Pour reconnaître l&apos;avion, la photo est envoyée à Gemini, le service d&apos;intelligence artificielle de
-          Google, depuis notre serveur. Nous ne la gardons pas, sauf si tu ajoutes l&apos;avion à ton Hangar.
+          Google, depuis notre serveur. Nous utilisons la version payante de ce service : Google ne se sert pas
+          des photos pour améliorer ses produits. Nous ne gardons pas la photo, sauf si tu ajoutes l&apos;avion à
+          ton Hangar.
           Si une immatriculation est lisible, elle est affichée mais jamais enregistrée.
         </p>
         <p>Évite de photographier des personnes reconnaissables.</p>

@@ -12,8 +12,9 @@ import { LEGAL } from '@/lib/legal';
 
 export const metadata = { title: 'Conditions d’utilisation — Flight Hunter' };
 
-// Âge minimum pour utiliser l'appli : les conditions de l'API Gemini (Google)
-// interdisent les applis destinées aux moins de 18 ans. À revoir en équipe.
+// Âge minimum pour utiliser l'appli (décision d'équipe du 09/12/2026) : les
+// conditions de l'API Gemini (Google) interdisent les applis destinées aux
+// moins de 18 ans.
 const MIN_AGE = 18;
 
 export default function CguPage() {
