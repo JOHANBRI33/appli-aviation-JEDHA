@@ -27,6 +27,7 @@ import { requireProfile } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { capturePoints } from '@/lib/points';
 import { selectCaptures } from '@/lib/captures';
+import { OR, ARGENT, BRONZE } from '@/lib/metaux';
 
 export const metadata = {
   title: 'Classement — Flight Hunter',
@@ -179,19 +180,21 @@ function FirstScanInvite() {
 
 // ─── Podium ──────────────────────────────────────────────────────────────────
 
-// Couleurs de médaille reprises des niveaux de rareté (or, argent, bronze),
-// selon le rang (deux joueurs à égalité ont la même médaille)
+// Médaille de chaque rang (deux joueurs à égalité ont la même) : cadre et
+// pastille en métal (mêmes dégradés que la carte à collectionner, lib/metaux.js),
+// fond clair de la même couleur ; chiffre foncé, blanc sur le bronze (plus sombre)
 const MEDALS = {
-  1: 'bg-rarity-or-soft text-rarity-or',
-  2: 'bg-rarity-argent-soft text-rarity-argent',
-  3: 'bg-rarity-bronze-soft text-rarity-bronze',
+  1: { metal: OR,     card: 'bg-rarity-or-soft',     text: 'text-rarity-or',     number: 'text-ink' },
+  2: { metal: ARGENT, card: 'bg-rarity-argent-soft', text: 'text-rarity-argent', number: 'text-ink' },
+  3: { metal: BRONZE, card: 'bg-rarity-bronze-soft', text: 'text-rarity-bronze', number: 'text-on-brand' },
 };
 
-// Place de chaque marche : 2e à gauche, 1er au milieu (plus haut), 3e à droite
+// Place de chaque marche : 2e à gauche, 1er au milieu (plus haut), 3e à droite.
+// shine : décalage du reflet, pour que les trois cartes ne brillent pas ensemble
 const STEPS = [
-  { order: 'order-2', height: 'pt-6' },
-  { order: 'order-1', height: 'pt-3' },
-  { order: 'order-3', height: 'pt-3' },
+  { order: 'order-2', height: 'pt-8', shine: '0s' },
+  { order: 'order-1', height: 'pt-3', shine: '1.2s' },
+  { order: 'order-3', height: 'pt-3', shine: '2.4s' },
 ];
 
 function Podium({ rows, myName }) {
@@ -199,30 +202,101 @@ function Podium({ rows, myName }) {
     <ol aria-label="Podium" className="grid grid-cols-3 items-end gap-3">
       {rows.map((row, index) => {
         const mine = row.username.toLowerCase() === myName;
+        const medal = MEDALS[row.rank] ?? MEDALS[3];
         return (
+          // Cadre en métal : le fond dégradé dépasse de 3 px autour de la carte
           <li
             key={row.username}
-            className={`${STEPS[index].order} ${STEPS[index].height} flex min-w-0 flex-col items-center gap-1.5
-                        rounded-lg border px-2 pb-3.5 text-center
-                        ${mine ? 'border-brand-blue bg-brand-blue-soft' : 'border-line bg-surface-raised'}`}
+            className={`${STEPS[index].order} min-w-0 rounded-[22px] p-[3px]
+                        ${mine ? 'ring-2 ring-brand-blue ring-offset-2 ring-offset-surface' : ''}`}
+            style={{ backgroundImage: medal.metal }}
           >
-            <span
-              className={`flex h-10 w-10 items-center justify-center rounded-full font-display text-xl font-bold
-                          ${MEDALS[row.rank] ?? 'bg-brand-blue-soft text-brand-blue'}`}
+            <div
+              className={`podium-shine relative flex flex-col items-center gap-1.5 rounded-[19px] px-2 pb-3.5
+                          text-center ${STEPS[index].height} ${medal.card}`}
+              style={{ '--shine-delay': STEPS[index].shine }}
             >
-              {row.rank}
-              <span className="sr-only">{row.rank === 1 ? 'er' : 'e'}</span>
-            </span>
-            <Avatar avatar={row.avatar} username={row.username} size={40} />
-            <span className="typo-item-title w-full truncate text-ink">{row.username}</span>
-            {mine && <span className="typo-data text-brand-blue-strong">Toi</span>}
-            <span className="font-mono text-sm font-bold text-reward-text">{pointsText(row.score)}</span>
-            <span className="typo-data text-ink-muted">{seenText(row.seen_count)}</span>
+              {row.rank === 1 && <Sparkles />}
+
+              {row.rank === 1 && <CrownIcon className={`relative h-5 w-5 ${medal.text}`} />}
+              <span
+                className={`relative flex h-10 w-10 items-center justify-center rounded-full font-display text-xl font-bold
+                            ${medal.number} shadow-[inset_0_1px_0_rgb(255_255_255/0.6)]`}
+                style={{ backgroundImage: medal.metal }}
+              >
+                {row.rank}
+                <span className="sr-only">{row.rank === 1 ? 'er' : 'e'}</span>
+              </span>
+              <span className="relative">
+                {/* Image de fond : couronne de laurier pâle autour de l'avatar */}
+                <Laurel className={`pointer-events-none absolute top-[38%] left-1/2 h-[84px] w-[84px] -translate-1/2 opacity-30 ${medal.text}`} />
+                <Avatar avatar={row.avatar} username={row.username} size={40} />
+              </span>
+              <span className={`relative typo-item-title w-full truncate ${medal.text}`}>{row.username}</span>
+              {mine && <span className="relative typo-data text-brand-blue-strong">Toi</span>}
+              <span className="relative font-mono text-sm font-bold text-reward-text">{pointsText(row.score)}</span>
+              <span className="relative typo-data text-ink-muted">{seenText(row.seen_count)}</span>
+            </div>
           </li>
         );
       })}
     </ol>
   );
+}
+
+/** Couronne (Lucide « crown »), au-dessus du 1er. */
+function CrownIcon({ className }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"
+         strokeLinejoin="round" aria-hidden="true" className={className}>
+      <path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z" />
+      <path d="M5 21h14" />
+    </svg>
+  );
+}
+
+// Feuilles d'une branche de laurier : 7 feuilles le long d'un arc de cercle,
+// du bas vers le haut, côté gauche (angles en degrés, calculées une fois)
+const LAUREL_LEAVES = Array.from({ length: 7 }, (_, i) => {
+  const theta = ((250 - i * 19) * Math.PI) / 180;
+  const x = 50 + 36 * Math.cos(theta);
+  const y = 52 - 36 * Math.sin(theta);
+  // La feuille suit l'arc (tangente) et penche un peu vers l'extérieur
+  const tangent = (Math.atan2(Math.cos(theta), Math.sin(theta)) * 180) / Math.PI;
+  return { x: x.toFixed(1), y: y.toFixed(1), rotate: (tangent - 90 - 30).toFixed(0) };
+});
+
+/** Couronne de laurier dessinée (deux branches symétriques), décor de fond. */
+function Laurel({ className }) {
+  const branch = LAUREL_LEAVES.map((leaf, i) => (
+    <ellipse key={i} cx={leaf.x} cy={leaf.y} rx="4" ry="9" transform={`rotate(${leaf.rotate} ${leaf.x} ${leaf.y})`} />
+  ));
+  return (
+    <svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true" className={className}>
+      <g>{branch}</g>
+      <g transform="translate(100 0) scale(-1 1)">{branch}</g>
+    </svg>
+  );
+}
+
+/** Trois petites étoiles qui scintillent autour du 1er (rien si moins d'animations). */
+function Sparkles() {
+  const stars = [
+    { pos: 'top-3 left-3', size: 'h-3 w-3', delay: '0s' },
+    { pos: 'top-8 right-3', size: 'h-2.5 w-2.5', delay: '0.7s' },
+    { pos: 'top-20 left-4', size: 'h-2 w-2', delay: '1.4s' },
+  ];
+  return stars.map(star => (
+    <svg
+      key={star.pos}
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      className={`pointer-events-none absolute ${star.pos} ${star.size} text-reward motion-safe:animate-twinkle`}
+      style={{ animationDelay: star.delay }}
+    >
+      <path fill="currentColor" d="M12 0 L14.5 9.5 L24 12 L14.5 14.5 L12 24 L9.5 14.5 L0 12 L9.5 9.5 Z" />
+    </svg>
+  ));
 }
 
 // ─── Liste (4e à 20e ligne) ──────────────────────────────────────────────────
