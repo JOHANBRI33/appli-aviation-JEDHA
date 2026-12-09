@@ -497,6 +497,57 @@
 }
 
 /* Relief des boutons rouges (supprimer, retirer) : tranche rouge foncé. */
+/* Bouton secondaire brillant, en blanc : même gélule que btn-3d (reflet,
+   liseré intérieur, majuscules espacées), halo bleu nuit léger. Pour les vrais
+   boutons clairs (Créer un compte, Se déconnecter, Partager…), pas les cartes. */
+@utility btn-gloss-light {
+  border-radius: 9999px !important;
+  border: 0 !important;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  background-image: linear-gradient(
+    to bottom,
+    var(--color-surface-raised) 0%,
+    var(--color-surface-raised) 46%,
+    color-mix(in srgb, var(--color-brand-blue-soft) 70%, var(--color-surface-raised)) 54%,
+    var(--color-brand-blue-soft) 100%
+  );
+  box-shadow:
+    inset 0 0 0 1.5px color-mix(in srgb, var(--color-ink) 16%, var(--color-line)),
+    inset 0 0 0 4px var(--color-surface-raised),
+    inset 0 0 0 5px color-mix(in srgb, var(--color-brand-blue) 18%, transparent),
+    0 6px 16px color-mix(in srgb, var(--color-brand-navy) 14%, transparent);
+  transition: transform 100ms ease-out, box-shadow 100ms ease-out;
+  &:active {
+    transform: translateY(2px);
+    box-shadow:
+      inset 0 0 0 1.5px color-mix(in srgb, var(--color-ink) 16%, var(--color-line)),
+      inset 0 0 0 4px var(--color-surface-raised),
+      inset 0 0 0 5px color-mix(in srgb, var(--color-brand-blue) 18%, transparent),
+      0 2px 6px color-mix(in srgb, var(--color-brand-navy) 14%, transparent);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+/* Reflet brillant à ajouter à un élément qui garde sa forme et sa couleur :
+   pastilles de filtre, onglet actif, icônes du menu de l'accueil, petits
+   liens-boutons. Moitié haute plus claire, fine ligne de lumière en haut,
+   petite ombre portée. */
+@utility gloss {
+  background-image: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--color-surface-raised) 34%, transparent) 0%,
+    color-mix(in srgb, var(--color-surface-raised) 8%, transparent) 48%,
+    transparent 52%,
+    color-mix(in srgb, var(--color-ink) 6%, transparent) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--color-surface-raised) 70%, transparent),
+    0 3px 8px color-mix(in srgb, var(--color-brand-navy) 12%, transparent);
+}
+
 @utility btn-3d-danger {
   /* Même bouton brillant que btn-3d, en rouge (actions qui suppriment) */
   border-radius: 9999px !important;

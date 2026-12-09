@@ -226,7 +226,7 @@ const PRIMARY_BUTTON =
   'bg-brand-blue px-5 text-on-brand active:bg-brand-blue-strong btn-3d btn-shine';
 const OUTLINE_BUTTON =
   'typo-label flex h-[54px] w-full items-center justify-center gap-2 rounded-md ' +
-  'border-[1.5px] border-line bg-surface-raised px-5 text-ink btn-3d-light btn-fill';
+  'border-[1.5px] border-line bg-surface-raised px-5 text-ink btn-gloss-light';
 const TEXT_LINK =
   'flex min-h-11 items-center justify-center text-sm font-semibold text-brand-blue';
 

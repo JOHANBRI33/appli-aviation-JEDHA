@@ -86,7 +86,7 @@ export default function RechercheClient({ catalogue }) {
               className="flex min-h-11 shrink-0 items-center"
             >
               <span
-                className={`rounded-full border px-3.5 py-2 text-sm leading-4.5
+                className={`gloss rounded-full border px-3.5 py-2 text-sm leading-4.5
                             ${active
                               ? 'border-brand-navy bg-brand-navy font-semibold text-on-brand'
                               : 'border-line bg-surface-raised font-medium text-ink'}`}

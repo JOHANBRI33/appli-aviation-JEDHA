@@ -85,7 +85,7 @@ export default function CapturePhotos({ aircraftId, name, photos }) {
                   type="button"
                   onClick={() => setConfirmId(null)}
                   disabled={pending}
-                  className="typo-body-sm min-h-11 flex-1 rounded-md border border-line bg-surface-raised text-ink btn-3d-light"
+                  className="typo-body-sm min-h-11 flex-1 rounded-md border border-line bg-surface-raised text-ink btn-gloss-light"
                 >
                   Annuler
                 </button>

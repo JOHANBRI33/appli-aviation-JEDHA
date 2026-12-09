@@ -291,7 +291,7 @@ const MENU_TONES = {
 function MenuIcon({ href, Icon, label, tone = 'blue' }) {
   return (
     <Link href={href} className="flex flex-col items-center gap-1.5 text-[13px] font-semibold text-ink btn-press">
-      <span className={`flex h-16 w-16 items-center justify-center rounded-[20px] border ${MENU_TONES[tone]}`}>
+      <span className={`gloss flex h-16 w-16 items-center justify-center rounded-[20px] border ${MENU_TONES[tone]}`}>
         <Icon className="h-7 w-7" />
       </span>
       {label}
@@ -350,7 +350,7 @@ function VisitorHome() {
         <Link
           href="/inscription?suivant=%2F"
           className="typo-label flex h-13.5 w-full items-center justify-center rounded-md border-[1.5px] border-line
-                     bg-surface-raised px-5 text-ink btn-3d-light btn-fill"
+                     bg-surface-raised px-5 text-ink btn-gloss-light"
         >
           Créer un compte
         </Link>

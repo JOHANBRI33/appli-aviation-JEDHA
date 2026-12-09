@@ -117,7 +117,7 @@ async function CardContent({ params }) {
         <ShareCardButton name={aircraft.name} />
         <Link
           href={`/avions/${aircraft.id}?depuis=hangar`}
-          className="typo-label flex min-h-13.5 items-center justify-center rounded-md border border-line bg-surface-raised text-ink btn-3d-light btn-fill"
+          className="typo-label flex min-h-13.5 items-center justify-center rounded-md border border-line bg-surface-raised text-ink btn-gloss-light"
         >
           Voir la fiche de l’avion
         </Link>
