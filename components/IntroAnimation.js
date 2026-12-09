@@ -130,6 +130,14 @@ function bannerPath(phase) {
           L ${BANNER_W + 3} ${22 + a + 1} Q ${BANNER_W * 0.75} ${27 + d} ${BANNER_W * 0.5} ${22 + c} Q ${BANNER_W * 0.25} ${17 + b} 0 ${22 + a} Z`;
 }
 
+/** Ligne du milieu de la banderole, qui ondule avec elle : le texte la suit. */
+function bannerMidline(phase) {
+  const [a, b, c, d] = [[0, -2.5, 0, 2.5], [2.5, 0, -2.5, 0], [-2.5, 0, 2.5, 0]][phase];
+  return `M 6 ${11 + a} Q ${BANNER_W * 0.25} ${6 + b} ${BANNER_W * 0.5} ${11 + c} Q ${BANNER_W * 0.75} ${16 + d} ${BANNER_W - 4} ${11.5 + a}`;
+}
+
+const WAVE = '1.4s';
+
 function SloganBanner({ slogan }) {
   return (
     <g>
@@ -144,22 +152,31 @@ function SloganBanner({ slogan }) {
         <path d={bannerPath(0)} style={{ fill: 'var(--color-surface-raised)', stroke: 'var(--color-line)' }} strokeWidth="1">
           <animate
             attributeName="d"
-            dur="1.4s"
+            dur={WAVE}
             repeatCount="indefinite"
             values={`${bannerPath(0)};${bannerPath(1)};${bannerPath(2)};${bannerPath(0)}`}
           />
         </path>
+        {/* Le texte suit la ligne du milieu, qui ondule au même rythme que le tissu */}
+        <path id="banderole-milieu" d={bannerMidline(0)} fill="none">
+          <animate
+            attributeName="d"
+            dur={WAVE}
+            repeatCount="indefinite"
+            values={`${bannerMidline(0)};${bannerMidline(1)};${bannerMidline(2)};${bannerMidline(0)}`}
+          />
+        </path>
         <text
-          x={BANNER_W / 2}
-          y="15.5"
-          textAnchor="middle"
           className="font-display"
           fontSize="13"
           fontWeight="700"
           letterSpacing="0.5"
+          dy="4.5"
           style={{ fill: 'var(--color-brand-navy)' }}
         >
-          {slogan.toUpperCase()}
+          <textPath href="#banderole-milieu" startOffset="50%" textAnchor="middle">
+            {slogan.toUpperCase()}
+          </textPath>
         </text>
       </g>
       <PropPlane />
@@ -235,14 +252,17 @@ export default function IntroAnimation({ slogan }) {
         <rect x="0" y="196" width="360" height="54" rx="10" style={{ fill: GROUND }} />
         {CROWD.map(person => <Spectator key={person.x} {...person} />)}
 
-        {/* L'avion de chasse traverse le ciel (0 à 4,5 s) */}
+        {/* L'avion de chasse traverse le ciel et sort à droite (0 à 6,75 s ; même
+            vitesse qu'avant, il passe devant le viseur à 3,2 s). Le tracé va
+            loin hors du cadre : sur un écran large, le dessin déborde du cadre
+            du SVG, et l'avion ne doit pas s'y arrêter. */}
         <g>
           <animateMotion
             dur={CYCLE}
             repeatCount="indefinite"
-            path="M -40 78 L 400 52"
+            path="M -40 78 L 620 39"
             keyPoints="0;1;1"
-            keyTimes="0;0.375;1"
+            keyTimes="0;0.5625;1"
             calcMode="linear"
           />
           <g transform="scale(1.7)"><Jet /></g>
