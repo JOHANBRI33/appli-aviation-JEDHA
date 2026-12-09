@@ -3,9 +3,12 @@
 /**
  * components/IntroAnimation.js
  *
- * Petite « vidéo » dessinée de la présentation (WelcomeIntro) : un avion à
- * hélice traverse le ciel avec la banderole du slogan ; au meeting, un avion passe, un spectateur lève son téléphone et le photographie, la
- * photo s'envole dans son Hangar et rapporte des points. En boucle, 12 s.
+ * Petite « vidéo » dessinée de la présentation (WelcomeIntro) : sous un
+ * soleil (halo), un avion à hélice traverse le ciel avec la banderole du
+ * slogan, puis sort entièrement de l'écran ; au meeting, devant une tribune à
+ * trois gradins pleine de spectateurs, un avion passe, un spectateur lève son
+ * téléphone et le photographie ; la carte « Mon Hangar » apparaît, la photo
+ * s'y range et rapporte des points. En boucle, 12 s.
  *
  * Fabrication : un dessin SVG animé avec <animate>, <animateMotion> et
  * <set> (SMIL), sans fichier vidéo ni bibliothèque, dans le style des autres
@@ -40,6 +43,8 @@ export const CAPTIONS = [
 const NAVY = 'var(--color-brand-navy)';
 const PALE = 'color-mix(in srgb, var(--color-brand-navy) 22%, var(--color-surface))';
 const GROUND = 'color-mix(in srgb, var(--color-brand-navy) 10%, var(--color-surface))';
+// Le sol, la tribune et le spectateur sont descendus de SCENE_DY sous le ciel
+const SCENE_DY = 35;
 
 // Visible seulement entre deux moments du cycle (en secondes) : valeurs de <animate>
 function visibleBetween(fromS, toS) {
@@ -66,39 +71,143 @@ function Jet({ fill = NAVY }) {
 }
 
 /*
- * Foule du meeting, de dos et en pâle : silhouettes variées (casquette,
- * queue de cheval, enfant sur les épaules…). kind choisit la silhouette.
+ * Tribune du meeting : trois gradins en escalier (le plus haut au fond) et des
+ * spectateurs assis, plus petits au fond. Chaque spectateur a un tee-shirt de
+ * couleur, une tête, une coiffure (casquette, queue de cheval, chignon, bonnet)
+ * et parfois un geste (bras levé vers l'avion, téléphone, applaudissements).
  */
-function Spectator({ x, kind, scale = 1 }) {
+const SKIN = 'color-mix(in srgb, var(--color-brand-navy) 40%, var(--color-surface))';
+const SHIRTS = [
+  'color-mix(in srgb, var(--color-brand-blue) 45%, var(--color-surface))',
+  'color-mix(in srgb, var(--color-reward) 45%, var(--color-surface))',
+  'color-mix(in srgb, var(--color-brand-cyan) 55%, var(--color-surface))',
+  'color-mix(in srgb, var(--color-brand-navy) 55%, var(--color-surface))',
+  'color-mix(in srgb, var(--color-success) 40%, var(--color-surface))',
+];
+const HAIR = 'color-mix(in srgb, var(--color-brand-navy) 65%, var(--color-surface))';
+
+// Gradins : bord du siège (y), du fond vers l'avant, et taille des spectateurs
+const TIERS = [
+  { y: 160, scale: 0.78, face: 'color-mix(in srgb, var(--color-brand-navy) 26%, var(--color-surface))' },
+  { y: 176, scale: 0.88, face: 'color-mix(in srgb, var(--color-brand-navy) 20%, var(--color-surface))' },
+  { y: 192, scale: 1, face: 'color-mix(in srgb, var(--color-brand-navy) 14%, var(--color-surface))' },
+];
+
+// Spectateurs de chaque gradin : position, couleur du tee-shirt, coiffure, geste
+const SEATS = [
+  [
+    { x: 126, shirt: 3, hair: 'casquette' }, { x: 146, shirt: 0, hair: 'court' }, { x: 166, shirt: 1, hair: 'chignon' },
+    { x: 186, shirt: 4, hair: 'court', gesture: 'bras' }, { x: 206, shirt: 2, hair: 'bonnet' }, { x: 226, shirt: 0, hair: 'queue' },
+    { x: 246, shirt: 3, hair: 'court' }, { x: 266, shirt: 1, hair: 'casquette' }, { x: 286, shirt: 4, hair: 'queue' },
+    { x: 306, shirt: 2, hair: 'court', gesture: 'bras' }, { x: 326, shirt: 0, hair: 'chignon' }, { x: 346, shirt: 3, hair: 'court' },
+  ],
+  [
+    { x: 132, shirt: 1, hair: 'queue', gesture: 'applaudit' }, { x: 155, shirt: 2, hair: 'court' }, { x: 178, shirt: 0, hair: 'casquette', gesture: 'telephone' },
+    { x: 201, shirt: 3, hair: 'chignon' }, { x: 224, shirt: 4, hair: 'court', gesture: 'bras' }, { x: 247, shirt: 1, hair: 'bonnet' },
+    { x: 270, shirt: 2, hair: 'queue' }, { x: 293, shirt: 0, hair: 'court', gesture: 'applaudit' }, { x: 316, shirt: 3, hair: 'casquette' },
+    { x: 339, shirt: 4, hair: 'court' },
+  ],
+  [
+    { x: 138, shirt: 0, hair: 'court', gesture: 'bras' }, { x: 164, shirt: 4, hair: 'queue' }, { x: 190, shirt: 1, hair: 'casquette', gesture: 'telephone' },
+    { x: 216, shirt: 2, hair: 'chignon', gesture: 'applaudit' }, { x: 242, shirt: 3, hair: 'court' }, { x: 268, shirt: 0, hair: 'bonnet', gesture: 'bras' },
+    { x: 294, shirt: 1, hair: 'court' }, { x: 320, shirt: 4, hair: 'queue', gesture: 'telephone' }, { x: 346, shirt: 2, hair: 'casquette' },
+  ],
+];
+
+/** Un spectateur assis, de dos (origine : milieu de son siège). */
+function Spectator({ x, y, scale, shirt, hair, gesture }) {
+  const shirtColor = SHIRTS[shirt];
   return (
-    <g transform={`translate(${x} 200) scale(${scale})`} style={{ fill: PALE }}>
-      {/* Épaules arrondies */}
-      <path d="M-12 8 Q-12 -6 0 -7 Q12 -6 12 8 Z" />
-      {kind === 'enfant' ? (
+    <g transform={`translate(${x} ${y}) scale(${scale})`}>
+      {/* Bras levé vers l'avion, ou téléphone tendu (derrière le buste) */}
+      {gesture === 'bras' && (
+        <path d="M6 -10 L12 -26" style={{ stroke: shirtColor }} strokeWidth="4" strokeLinecap="round" />
+      )}
+      {gesture === 'telephone' && (
         <>
-          {/* Enfant assis sur les épaules */}
-          <circle cx="0" cy="-12" r="5.5" />
-          <path d="M-7 -5 Q0 -22 7 -5 Z" />
-          <circle cx="0" cy="-27" r="4.5" />
-          <path d="M-8 -14 L-3 -18 M8 -14 L3 -18" style={{ stroke: PALE }} strokeWidth="2.5" strokeLinecap="round" />
+          <path d="M6 -10 L10 -22" style={{ stroke: shirtColor }} strokeWidth="4" strokeLinecap="round" />
+          <rect x="7.5" y="-30" width="6" height="9" rx="1.2" style={{ fill: NAVY }} />
         </>
-      ) : (
+      )}
+      {/* Buste (tee-shirt) */}
+      <path d="M-9 0 L-8 -11 Q0 -16 8 -11 L9 0 Z" style={{ fill: shirtColor }} />
+      {/* Applaudit : les deux mains se rejoignent devant, en rythme */}
+      {gesture === 'applaudit' && (
+        <g>
+          <animateTransform attributeName="transform" type="translate" dur="0.5s" repeatCount="indefinite" values="0 0;0 -2;0 0" />
+          <path d="M-6 -9 L-1 -17 M6 -9 L1 -17" style={{ stroke: shirtColor }} strokeWidth="3.5" strokeLinecap="round" />
+        </g>
+      )}
+      {/* Cou et tête */}
+      <rect x="-2" y="-16" width="4" height="4" style={{ fill: SKIN }} />
+      <circle cx="0" cy="-20.5" r="5.5" style={{ fill: SKIN }} />
+      {/* Coiffure (vue de dos, elle couvre l'arrière de la tête) */}
+      {hair === 'court' && <path d="M-5.6 -20 Q-5.5 -26.5 0 -26.5 Q5.5 -26.5 5.6 -20 Q0 -22 -5.6 -20 Z" style={{ fill: HAIR }} />}
+      {hair === 'casquette' && (
+        <path d="M-6 -20 Q-6 -27.5 0 -27.5 Q6 -27.5 6 -20 Z" style={{ fill: SHIRTS[(shirt + 1) % SHIRTS.length] }} />
+      )}
+      {hair === 'bonnet' && (
         <>
-          <circle cx="0" cy="-13" r="6.5" />
-          {kind === 'casquette' && <path d="M-7 -15 Q0 -23 7 -15 L12 -14 L-7 -13 Z" />}
-          {kind === 'cheveux' && <path d="M5 -16 Q12 -10 9 -2 Q7 -8 4 -10 Z" />}
-          {kind === 'bras' && <path d="M9 -2 L15 -18" style={{ stroke: PALE }} strokeWidth="3.5" strokeLinecap="round" />}
+          <path d="M-6 -19.5 Q-6 -28 0 -28 Q6 -28 6 -19.5 Z" style={{ fill: SHIRTS[(shirt + 2) % SHIRTS.length] }} />
+          <circle cx="0" cy="-28.5" r="1.8" style={{ fill: SHIRTS[(shirt + 2) % SHIRTS.length] }} />
+        </>
+      )}
+      {hair === 'queue' && (
+        <>
+          <path d="M-5.6 -19 Q-5.5 -26.5 0 -26.5 Q5.5 -26.5 5.6 -19 Z" style={{ fill: HAIR }} />
+          <path d="M0 -21 Q3 -15 1 -11" fill="none" style={{ stroke: HAIR }} strokeWidth="3" strokeLinecap="round" />
+        </>
+      )}
+      {hair === 'chignon' && (
+        <>
+          <path d="M-5.6 -19.5 Q-5.5 -26.5 0 -26.5 Q5.5 -26.5 5.6 -19.5 Z" style={{ fill: HAIR }} />
+          <circle cx="0" cy="-27" r="2.8" style={{ fill: HAIR }} />
         </>
       )}
     </g>
   );
 }
 
-const CROWD = [
-  { x: 122, kind: 'casquette' }, { x: 148, kind: 'cheveux', scale: 0.92 }, { x: 172, kind: 'enfant' },
-  { x: 198, kind: 'simple', scale: 0.95 }, { x: 224, kind: 'bras' }, { x: 250, kind: 'casquette', scale: 0.9 },
-  { x: 276, kind: 'cheveux' }, { x: 302, kind: 'simple', scale: 0.93 }, { x: 330, kind: 'enfant', scale: 0.95 },
-];
+/** La tribune : gradins du fond vers l'avant, chacun avec ses spectateurs. */
+function Grandstand() {
+  return (
+    <g>
+      {TIERS.map((tier, i) => (
+        <g key={tier.y}>
+          {/* Le gradin : un bloc qui descend jusqu'au sol, avec le bord du banc plus clair */}
+          <rect x="108" y={tier.y} width="252" height={210 - tier.y} style={{ fill: tier.face }} />
+          <rect x="108" y={tier.y} width="252" height="3" style={{ fill: 'var(--color-surface-raised)' }} opacity="0.7" />
+          {SEATS[i].map(seat => <Spectator key={seat.x} y={tier.y} scale={tier.scale} {...seat} />)}
+        </g>
+      ))}
+      {/* Rambarde devant la tribune */}
+      <path d="M108 203 H360" style={{ stroke: NAVY }} strokeWidth="1.5" opacity="0.5" />
+      {[120, 160, 200, 240, 280, 320, 358].map(x => (
+        <path key={x} d={`M${x} 203 V210`} style={{ stroke: NAVY }} strokeWidth="1.5" opacity="0.5" />
+      ))}
+    </g>
+  );
+}
+
+/** Le soleil, en haut à droite : un disque clair et un grand halo qui respire. */
+function Sun() {
+  return (
+    <g>
+      <defs>
+        <radialGradient id="intro-soleil-halo">
+          <stop offset="0%" style={{ stopColor: 'color-mix(in srgb, var(--color-reward) 45%, white)', stopOpacity: 0.9 }} />
+          <stop offset="35%" style={{ stopColor: 'var(--color-reward-soft)', stopOpacity: 0.55 }} />
+          <stop offset="100%" style={{ stopColor: 'var(--color-reward-soft)', stopOpacity: 0 }} />
+        </radialGradient>
+      </defs>
+      {/* Halo presque entier dans le cadre du dessin : son bord, transparent, ne se voit pas s'il est coupé */}
+      <circle cx="314" cy="40" r="44" fill="url(#intro-soleil-halo)">
+        <animate attributeName="r" dur="5s" repeatCount="indefinite" values="40;48;40" />
+      </circle>
+      <circle cx="314" cy="40" r="13" style={{ fill: 'color-mix(in srgb, var(--color-reward) 30%, white)' }} />
+    </g>
+  );
+}
 
 /** Petit avion à hélice de profil, nez vers la droite, qui tire la banderole. */
 function PropPlane() {
@@ -141,11 +250,20 @@ const WAVE = '1.4s';
 function SloganBanner({ slogan }) {
   return (
     <g>
-      {/* Avion et banderole avancent de gauche à droite pendant tout le cycle :
-          la banderole est en entier dans le cadre pendant les 5 premières
-          secondes (le slogan se lit dès l'ouverture), puis sort à droite */}
-      <animateMotion dur={CYCLE} repeatCount="indefinite" path="M 200 20 L 610 14" />
-      <animate attributeName="opacity" dur={CYCLE} repeatCount="indefinite" values="0;1;1" keyTimes="0;0.04;1" />
+      {/* Avion et banderole avancent de gauche à droite : lentement pendant
+          les 5 premières secondes (le slogan se lit dès l'ouverture), puis plus
+          vite, jusqu'à 1100, très loin à droite : même sur un écran large, où le
+          dessin déborde de son cadre, la banderole disparaît en entier. Elle
+          reste ensuite cachée jusqu'à la fin du cycle. */}
+      <animateMotion
+        dur={CYCLE}
+        repeatCount="indefinite"
+        path="M 200 20 L 1100 6"
+        keyPoints="0;0.19;1;1"
+        keyTimes="0;0.4167;0.8333;1"
+        calcMode="linear"
+      />
+      <animate attributeName="opacity" dur={CYCLE} repeatCount="indefinite" values="0;1;1;0;0" keyTimes="0;0.04;0.83;0.84;1" />
       {/* Câble entre l'avion et la banderole */}
       <path d="M -16 2 L -34 10" style={{ stroke: NAVY }} strokeWidth="1" />
       <g transform={`translate(${-34 - BANNER_W} 0)`}>
@@ -239,23 +357,22 @@ export default function IntroAnimation({ slogan }) {
     <figure className="flex min-h-0 flex-1 flex-col gap-2">
       <svg
         ref={svgRef}
-        viewBox="0 0 360 250"
+        viewBox="0 0 360 285"
         preserveAspectRatio="xMidYMid meet"
         className="max-h-[46dvh] w-full"
         role="img"
-        aria-label={`${slogan}. Au meeting, un spectateur photographie un avion qui passe ; la photo rejoint son Hangar et lui rapporte 50 points.`}
+        aria-label={`${slogan}. Au meeting, un spectateur photographie un avion qui passe devant la tribune ; la photo rejoint son Hangar et lui rapporte 50 points.`}
       >
+        {/* Le soleil, derrière tout le reste */}
+        <Sun />
+
         {/* Avion à banderole avec le slogan */}
         <SloganBanner slogan={slogan} />
 
-        {/* Sol et foule */}
-        <rect x="0" y="196" width="360" height="54" rx="10" style={{ fill: GROUND }} />
-        {CROWD.map(person => <Spectator key={person.x} {...person} />)}
-
-        {/* L'avion de chasse traverse le ciel et sort à droite (0 à 6,75 s ; même
-            vitesse qu'avant, il passe devant le viseur à 3,2 s). Le tracé va
-            loin hors du cadre : sur un écran large, le dessin déborde du cadre
-            du SVG, et l'avion ne doit pas s'y arrêter. */}
+        {/* L'avion de chasse traverse le ciel et sort à droite (0 à 6,75 s ; il
+            passe devant le viseur à 3,2 s). Le tracé va loin hors du cadre : sur
+            un écran large, le dessin déborde du cadre du SVG, et l'avion ne doit
+            pas s'y arrêter. */}
         <g>
           <animateMotion
             dur={CYCLE}
@@ -274,59 +391,78 @@ export default function IntroAnimation({ slogan }) {
           <path d="M246 54 v-8 h10 M290 46 h10 v8 M300 66 v8 h-10 M256 74 h-10 v-8" />
         </g>
 
-        {/* Éclair du flash */}
-        <rect width="360" height="250" fill="white" opacity="0">
+        {/* Sol, tribune et spectateur : descendus de 35 (SCENE_DY) sous le ciel */}
+        <g transform={`translate(0 ${SCENE_DY})`}>
+          <rect x="0" y="206" width="360" height="44" rx="10" style={{ fill: GROUND }} />
+          <Grandstand />
+
+          {/* Le spectateur au premier plan, devant la tribune */}
+          <Hero />
+          {/* Bras droit baissé, téléphone en main (début et fin) */}
+          <g opacity="1">
+            <animate attributeName="opacity" dur={CYCLE} repeatCount="indefinite" calcMode="discrete" values="1;0;1" keyTimes="0;0.18;0.86" />
+            <path d="M83 170 Q90 182 89 194" fill="none" style={{ stroke: NAVY }} strokeWidth="7" strokeLinecap="round" />
+            <rect x="85" y="188" width="9" height="14" rx="2" style={{ fill: NAVY }} />
+          </g>
+          {/* Bras droit levé, téléphone vers l'avion */}
+          <g opacity="0">
+            <animate attributeName="opacity" dur={CYCLE} repeatCount="indefinite" calcMode="discrete" values="0;1;0" keyTimes="0;0.18;0.86" />
+            <path d="M83 170 Q97 160 99 140" fill="none" style={{ stroke: NAVY }} strokeWidth="7" strokeLinecap="round" />
+            <g transform="rotate(-18 101 126)">
+              <rect x="95" y="116" width="12" height="19" rx="2.5" style={{ fill: NAVY }} />
+              <rect x="97" y="118.5" width="8" height="12" rx="1" style={{ fill: 'var(--color-brand-cyan)' }} />
+            </g>
+            {/* Petit flash au bout du téléphone */}
+            <circle cx="104" cy="117" r="0" fill="white">
+              <animate attributeName="r" dur={CYCLE} repeatCount="indefinite" values="0;0;14;0;0" keyTimes="0;0.265;0.28;0.32;1" />
+            </circle>
+          </g>
+        </g>
+
+        {/* Éclair du flash, sur toute l'image */}
+        <rect width="360" height="285" fill="white" opacity="0">
           <animate attributeName="opacity" dur={CYCLE} repeatCount="indefinite" values="0;0;0.55;0;0" keyTimes="0;0.265;0.272;0.31;1" />
         </rect>
 
-        {/* Le spectateur au premier plan */}
-        <Hero />
-        {/* Bras droit baissé, téléphone en main (début et fin) */}
-        <g opacity="1">
-          <animate attributeName="opacity" dur={CYCLE} repeatCount="indefinite" calcMode="discrete" values="1;0;1" keyTimes="0;0.18;0.86" />
-          <path d="M83 170 Q90 182 89 194" fill="none" style={{ stroke: NAVY }} strokeWidth="7" strokeLinecap="round" />
-          <rect x="85" y="188" width="9" height="14" rx="2" style={{ fill: NAVY }} />
-        </g>
-        {/* Bras droit levé, téléphone vers l'avion */}
-        <g opacity="0">
-          <animate attributeName="opacity" dur={CYCLE} repeatCount="indefinite" calcMode="discrete" values="0;1;0" keyTimes="0;0.18;0.86" />
-          <path d="M83 170 Q97 160 99 140" fill="none" style={{ stroke: NAVY }} strokeWidth="7" strokeLinecap="round" />
-          <g transform="rotate(-18 101 126)">
-            <rect x="95" y="116" width="12" height="19" rx="2.5" style={{ fill: NAVY }} />
-            <rect x="97" y="118.5" width="8" height="12" rx="1" style={{ fill: 'var(--color-brand-cyan)' }} />
+        {/* Mon Hangar : la carte n'apparaît qu'après la photo (3,6 s), en
+            grandissant depuis son centre, et repart à la fin du cycle */}
+        <g opacity="0" transform="translate(281 133)">
+          <Show from={3.6} to={11.6} />
+          <animateTransform
+            attributeName="transform"
+            type="scale"
+            additive="sum"
+            dur={CYCLE}
+            repeatCount="indefinite"
+            values="0.6;0.6;1.06;1;1"
+            keyTimes="0;0.3;0.33;0.35;1"
+          />
+          <g transform="translate(-281 -133)">
+            <rect x="214" y="96" width="134" height="74" rx="12" style={{ fill: 'var(--color-surface-raised)', stroke: 'var(--color-line)' }} strokeWidth="1.5" />
+            <text x="226" y="115" className="font-display" fontSize="14" fontWeight="700" style={{ fill: 'var(--color-ink)' }}>MON HANGAR</text>
+            {/* Deux avions déjà collectionnés, une place libre */}
+            {[226, 266].map(x => (
+              <g key={x}>
+                <rect x={x} y="124" width="32" height="24" rx="4" style={{ fill: 'var(--color-brand-blue-soft)' }} />
+                <g transform={`translate(${x + 16} 136) scale(0.7)`}><Jet fill={PALE} /></g>
+              </g>
+            ))}
+            <rect x="306" y="124" width="32" height="24" rx="4" fill="none" style={{ stroke: 'var(--color-line)' }} strokeWidth="1.5" strokeDasharray="3 3" />
+            {/* Nom de l'avion reconnu, quand la photo arrive */}
+            <text x="226" y="162" fontSize="10.5" fontWeight="600" style={{ fill: 'var(--color-brand-blue)' }} opacity="0">
+              <Show from={5.6} to={11.6} />
+              Dassault Rafale · Or
+            </text>
           </g>
-          {/* Petit flash au bout du téléphone */}
-          <circle cx="104" cy="117" r="0" fill="white">
-            <animate attributeName="r" dur={CYCLE} repeatCount="indefinite" values="0;0;14;0;0" keyTimes="0;0.265;0.28;0.32;1" />
-          </circle>
-        </g>
-
-        {/* Mon Hangar : la collection où la photo va se ranger */}
-        <g>
-          <rect x="214" y="112" width="134" height="74" rx="12" style={{ fill: 'var(--color-surface-raised)', stroke: 'var(--color-line)' }} strokeWidth="1.5" />
-          <text x="226" y="131" className="font-display" fontSize="14" fontWeight="700" style={{ fill: 'var(--color-ink)' }}>MON HANGAR</text>
-          {/* Deux avions déjà collectionnés, une place libre */}
-          {[226, 266].map(x => (
-            <g key={x}>
-              <rect x={x} y="140" width="32" height="24" rx="4" style={{ fill: 'var(--color-brand-blue-soft)' }} />
-              <g transform={`translate(${x + 16} 152) scale(0.7)`}><Jet fill={PALE} /></g>
-            </g>
-          ))}
-          <rect x="306" y="140" width="32" height="24" rx="4" fill="none" style={{ stroke: 'var(--color-line)' }} strokeWidth="1.5" strokeDasharray="3 3" />
-          {/* Nom de l'avion reconnu, quand la photo arrive */}
-          <text x="226" y="178" fontSize="10.5" fontWeight="600" style={{ fill: 'var(--color-brand-blue)' }} opacity="0">
-            <Show from={5.6} to={11.6} />
-            Dassault Rafale · Or
-          </text>
         </g>
 
         {/* La photo prise : part du téléphone et se range dans la place libre */}
         <g opacity="0">
-          <Show from={3.5} to={11.6} />
+          <Show from={3.7} to={11.6} />
           <animateMotion
             dur={CYCLE}
             repeatCount="indefinite"
-            path="M 88 104 Q 200 40 306 140"
+            path={`M 88 ${104 + SCENE_DY} Q 200 40 306 124`}
             keyPoints="0;0;1;1"
             keyTimes="0;0.31;0.46;1"
             calcMode="linear"
@@ -335,8 +471,8 @@ export default function IntroAnimation({ slogan }) {
           <g transform="translate(16 12) scale(0.7)"><Jet /></g>
         </g>
 
-        {/* +50 pts : la récompense */}
-        <text x="281" y="104" textAnchor="middle" className="font-display" fontSize="24" fontWeight="700" style={{ fill: 'var(--color-reward)' }} opacity="0">
+        {/* +50 pts : la récompense, au-dessus de la carte */}
+        <text x="281" y="88" textAnchor="middle" className="font-display" fontSize="24" fontWeight="700" style={{ fill: 'var(--color-reward)' }} opacity="0">
           <Show from={7.8} to={11.6} />
           <animateTransform attributeName="transform" type="translate" dur={CYCLE} repeatCount="indefinite" values="0 8;0 8;0 0;0 0" keyTimes="0;0.65;0.69;1" />
           +50 PTS
