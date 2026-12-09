@@ -12,6 +12,9 @@
  *   3. liste jusqu'à la 20e ligne, la ligne de l'utilisateur surlignée ;
  *   4. encadré « Toi : 34e · 150 pts » si l'utilisateur n'est pas dans le top 20.
  *
+ * Avatars : chacun voit l'avatar des autres ; sur SA ligne, l'utilisateur voit
+ * sa photo de profil s'il en a une (jamais montrée aux autres joueurs).
+ *
  * Égalités : les joueurs à égalité de score partagent le même rang
  * (1, 2, 2, 4), sans changer l'ordre renvoyé par get_leaderboard().
  */
@@ -23,7 +26,7 @@ import { connection } from 'next/server';
 import SkyBackground from '@/components/SkyBackground';
 import BackButton from '@/components/BackButton';
 import { CameraIcon } from '@/components/icons';
-import { requireProfile } from '@/lib/auth';
+import { requireProfile, getMyProfilePhotoUrl } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { capturePoints } from '@/lib/points';
 import { selectCaptures } from '@/lib/captures';
@@ -71,6 +74,10 @@ async function ClassementContent() {
 
   const rows = withRanks(data ?? []);
 
+  // Ma photo de profil : affichée sur MA ligne seulement, et seulement à moi
+  // (adresse signée 1 h). Les autres joueurs voient mon avatar, jamais ma photo.
+  const myPhotoUrl = await getMyProfilePhotoUrl();
+
   // Ma ligne : pseudo comparé sans tenir compte des majuscules (il est
   // unique ainsi en base, index profiles_username_unique)
   const myName = profile.username.toLowerCase();
@@ -100,8 +107,8 @@ async function ClassementContent() {
         </p>
       ) : (
         <>
-          <Podium rows={podium} myName={myName} />
-          {others.length > 0 && <RankList rows={others} myName={myName} />}
+          <Podium rows={podium} myName={myName} myPhotoUrl={myPhotoUrl} />
+          {others.length > 0 && <RankList rows={others} myName={myName} myPhotoUrl={myPhotoUrl} />}
         </>
       )}
 
@@ -198,7 +205,7 @@ const STEPS = [
   { order: 'order-3', height: 'pt-3', shine: '2.4s' },
 ];
 
-function Podium({ rows, myName }) {
+function Podium({ rows, myName, myPhotoUrl }) {
   return (
     <ol aria-label="Podium" className="grid grid-cols-3 items-end gap-3">
       {rows.map((row, index) => {
@@ -231,7 +238,7 @@ function Podium({ rows, myName }) {
               <span className="relative">
                 {/* Image de fond : couronne de laurier pâle autour de l'avatar */}
                 <Laurel className={`pointer-events-none absolute top-[38%] left-1/2 h-[84px] w-[84px] -translate-1/2 opacity-30 ${medal.text}`} />
-                <Avatar avatar={row.avatar} username={row.username} size={40} />
+                <Avatar photoUrl={mine ? myPhotoUrl : null} avatar={row.avatar} username={row.username} size={40} />
               </span>
               <span className={`relative typo-item-title w-full truncate ${medal.text}`}>{row.username}</span>
               {mine && <span className="relative typo-data text-brand-blue-strong">Toi</span>}
@@ -302,7 +309,7 @@ function Sparkles() {
 
 // ─── Liste (4e à 20e ligne) ──────────────────────────────────────────────────
 
-function RankList({ rows, myName }) {
+function RankList({ rows, myName, myPhotoUrl }) {
   return (
     <ol aria-label="Suite du classement" className="flex flex-col gap-2">
       {rows.map(row => {
@@ -315,7 +322,7 @@ function RankList({ rows, myName }) {
                         ${mine ? 'border-brand-blue bg-brand-blue-soft' : 'border-line bg-surface-raised'}`}
           >
             <span className="w-9 shrink-0 font-mono text-sm font-bold text-ink-muted">{ordinal(row.rank)}</span>
-            <Avatar avatar={row.avatar} username={row.username} size={40} />
+            <Avatar photoUrl={mine ? myPhotoUrl : null} avatar={row.avatar} username={row.username} size={40} />
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="typo-item-title truncate text-ink">
                 {row.username}
