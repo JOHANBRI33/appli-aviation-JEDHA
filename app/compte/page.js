@@ -21,7 +21,8 @@ import Link from 'next/link';
 import SkyBackground from '@/components/SkyBackground';
 import LegalFooter from '@/components/LegalFooter';
 import BackButton from '@/components/BackButton';
-import { ChevronRightIcon, KeyRoundIcon, LogOutIcon } from '@/components/icons';
+import { ChevronRightIcon, KeyRoundIcon, LogOutIcon, RadarIcon } from '@/components/icons';
+import { createClient } from '@/lib/supabase/server';
 import { getMyProfilePhotoUrl, requireProfile } from '@/lib/auth';
 import Avatar from '@/components/Avatar';
 import AvatarPicker from './AvatarPicker';
@@ -55,6 +56,11 @@ async function CompteContent() {
   const { user, profile } = await requireProfile('/compte');
   const photoUrl = await getMyProfilePhotoUrl();
 
+  // Lien vers l'espace admin, pour les administrateurs seulement (migration 013 ;
+  // sans elle, la fonction n'existe pas et le lien ne s'affiche pas)
+  const supabase = await createClient();
+  const { data: isAdmin } = await supabase.rpc('is_admin');
+
   return (
     <div className="flex flex-col gap-3">
       {/* Carte d'identité : avatar (ou initiale du pseudo), pseudo et email */}
@@ -82,6 +88,20 @@ async function CompteContent() {
         <span className="flex-1 font-semibold text-ink">Changer mon mot de passe</span>
         <ChevronRightIcon className="h-5 w-5 text-ink-muted" />
       </Link>
+
+      {isAdmin === true && (
+        <Link
+          href="/admin"
+          className="flex min-h-14 items-center gap-3.5 rounded-lg border border-line bg-surface-raised px-4
+                     btn-3d-light btn-fill"
+        >
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-brand-blue-soft text-brand-blue">
+            <RadarIcon className="h-5 w-5" />
+          </span>
+          <span className="flex-1 font-semibold text-ink">Espace admin</span>
+          <ChevronRightIcon className="h-5 w-5 text-ink-muted" />
+        </Link>
+      )}
 
       {/* Déconnexion : formulaire qui appelle la Server Action signOut */}
       <form action={signOut} className="pt-3">
