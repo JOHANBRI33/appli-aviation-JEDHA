@@ -65,6 +65,13 @@ export default function InscriptionForm() {
       <FormError message={state?.error} />
 
       <div className="flex flex-col gap-3 pt-2">
+        {/* Information avant la création du compte (pas de case à cocher : créer le compte vaut acceptation) */}
+        <p className="typo-body-sm text-center text-ink-muted">
+          En créant ton compte, tu acceptes les{' '}
+          <Link href="/cgu" className="font-semibold text-brand-blue">conditions d&apos;utilisation</Link>
+          {' '}et la{' '}
+          <Link href="/confidentialite" className="font-semibold text-brand-blue">politique de confidentialité</Link>.
+        </p>
         <SubmitButton pending={pending} pendingLabel="Création du compte…">Créer mon compte</SubmitButton>
         <p className="typo-body-sm text-center text-ink-muted">
           Déjà un compte ?{' '}

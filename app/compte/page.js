@@ -19,6 +19,7 @@
 import { Suspense } from 'react';
 import Link from 'next/link';
 import SkyBackground from '@/components/SkyBackground';
+import LegalFooter from '@/components/LegalFooter';
 import BackButton from '@/components/BackButton';
 import { ChevronRightIcon, KeyRoundIcon, LogOutIcon } from '@/components/icons';
 import { getMyProfilePhotoUrl, requireProfile } from '@/lib/auth';
@@ -43,6 +44,9 @@ export default function ComptePage() {
       <Suspense fallback={<p className="typo-body text-ink-muted">Chargement…</p>}>
         <CompteContent />
       </Suspense>
+
+      {/* Liens légaux : mentions légales, confidentialité, CGU, contact */}
+      <LegalFooter className="mt-auto pt-10" />
     </main>
   );
 }
