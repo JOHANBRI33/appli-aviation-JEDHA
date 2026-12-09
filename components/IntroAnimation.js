@@ -3,14 +3,16 @@
 /**
  * components/IntroAnimation.js
  *
- * Petite « vidéo » dessinée de la présentation (WelcomeIntro) : au meeting,
- * un avion passe, un spectateur lève son téléphone et le photographie, la
+ * Petite « vidéo » dessinée de la présentation (WelcomeIntro) : un avion à
+ * hélice traverse le ciel avec la banderole du slogan ; au meeting, un avion passe, un spectateur lève son téléphone et le photographie, la
  * photo s'envole dans son Hangar et rapporte des points. En boucle, 12 s.
  *
  * Fabrication : un dessin SVG animé avec <animate>, <animateMotion> et
  * <set> (SMIL), sans fichier vidéo ni bibliothèque, dans le style des autres
  * décors (silhouettes bleu nuit). Chaque animation dure CYCLE et se répète ;
  * keyTimes (0 à 1) place chaque moment dans le cycle (0,25 = 3 s).
+ *
+ * Props : slogan {string}  texte de la banderole (SLOGAN, lib/intro.js)
  *
  * Légendes : sous le dessin, elles suivent l'horloge du SVG
  * (getCurrentTime), pour rester calées sur l'image.
@@ -63,17 +65,133 @@ function Jet({ fill = NAVY }) {
   );
 }
 
-/** Spectateur de dos dans la foule (tête et épaules). */
-function Spectator({ x, scale = 1 }) {
+/*
+ * Foule du meeting, de dos et en pâle : silhouettes variées (casquette,
+ * queue de cheval, enfant sur les épaules…). kind choisit la silhouette.
+ */
+function Spectator({ x, kind, scale = 1 }) {
   return (
-    <g transform={`translate(${x} 228) scale(${scale})`} style={{ fill: PALE }}>
-      <circle cx="0" cy="-14" r="6" />
-      <path d="M-11 6 Q-10 -6 0 -6 Q10 -6 11 6 Z" />
+    <g transform={`translate(${x} 200) scale(${scale})`} style={{ fill: PALE }}>
+      {/* Épaules arrondies */}
+      <path d="M-12 8 Q-12 -6 0 -7 Q12 -6 12 8 Z" />
+      {kind === 'enfant' ? (
+        <>
+          {/* Enfant assis sur les épaules */}
+          <circle cx="0" cy="-12" r="5.5" />
+          <path d="M-7 -5 Q0 -22 7 -5 Z" />
+          <circle cx="0" cy="-27" r="4.5" />
+          <path d="M-8 -14 L-3 -18 M8 -14 L3 -18" style={{ stroke: PALE }} strokeWidth="2.5" strokeLinecap="round" />
+        </>
+      ) : (
+        <>
+          <circle cx="0" cy="-13" r="6.5" />
+          {kind === 'casquette' && <path d="M-7 -15 Q0 -23 7 -15 L12 -14 L-7 -13 Z" />}
+          {kind === 'cheveux' && <path d="M5 -16 Q12 -10 9 -2 Q7 -8 4 -10 Z" />}
+          {kind === 'bras' && <path d="M9 -2 L15 -18" style={{ stroke: PALE }} strokeWidth="3.5" strokeLinecap="round" />}
+        </>
+      )}
     </g>
   );
 }
 
-export default function IntroAnimation() {
+const CROWD = [
+  { x: 122, kind: 'casquette' }, { x: 148, kind: 'cheveux', scale: 0.92 }, { x: 172, kind: 'enfant' },
+  { x: 198, kind: 'simple', scale: 0.95 }, { x: 224, kind: 'bras' }, { x: 250, kind: 'casquette', scale: 0.9 },
+  { x: 276, kind: 'cheveux' }, { x: 302, kind: 'simple', scale: 0.93 }, { x: 330, kind: 'enfant', scale: 0.95 },
+];
+
+/** Petit avion à hélice de profil, nez vers la droite, qui tire la banderole. */
+function PropPlane() {
+  return (
+    <g style={{ fill: NAVY }}>
+      <path d="M-14 -1 Q-4 -4 8 -3 Q14 -2 15 0 Q14 2 8 2.5 L-14 2 Z" />
+      <path d="M-2 0 L6 0 L1 9 L-4 9 Z" />
+      <path d="M-14 -1 L-17 -8 L-12 -8 L-8 -1 Z" />
+      <path d="M2 -3 Q5 -7 9 -3 Z" style={{ fill: 'var(--color-brand-blue-soft)' }} />
+      {/* Hélice qui tourne (trait qui s'allonge et se raccourcit) */}
+      <rect x="15.5" y="-6" width="1.6" height="12" rx="0.8">
+        <animate attributeName="height" dur="0.18s" repeatCount="indefinite" values="12;3;12" />
+        <animate attributeName="y" dur="0.18s" repeatCount="indefinite" values="-6;-1.5;-6" />
+      </rect>
+    </g>
+  );
+}
+
+/*
+ * La banderole du slogan, tirée par l'avion à hélice. Le tissu ondule : son
+ * contour change de forme en boucle (attribut d animé), le texte reste lisible.
+ */
+const BANNER_W = 176;
+function bannerPath(phase) {
+  // Bord haut et bord bas en vagues, décalés selon la phase (0, 1 ou 2)
+  const waves = [[0, -2.5, 0, 2.5], [2.5, 0, -2.5, 0], [-2.5, 0, 2.5, 0]][phase];
+  const [a, b, c, d] = waves;
+  return `M 0 ${a} Q ${BANNER_W * 0.25} ${-5 + b} ${BANNER_W * 0.5} ${c} Q ${BANNER_W * 0.75} ${5 + d} ${BANNER_W} ${a + 1}
+          L ${BANNER_W + 3} ${22 + a + 1} Q ${BANNER_W * 0.75} ${27 + d} ${BANNER_W * 0.5} ${22 + c} Q ${BANNER_W * 0.25} ${17 + b} 0 ${22 + a} Z`;
+}
+
+function SloganBanner({ slogan }) {
+  return (
+    <g>
+      {/* Avion et banderole avancent de gauche à droite pendant tout le cycle :
+          la banderole est en entier dans le cadre pendant les 5 premières
+          secondes (le slogan se lit dès l'ouverture), puis sort à droite */}
+      <animateMotion dur={CYCLE} repeatCount="indefinite" path="M 200 20 L 610 14" />
+      <animate attributeName="opacity" dur={CYCLE} repeatCount="indefinite" values="0;1;1" keyTimes="0;0.04;1" />
+      {/* Câble entre l'avion et la banderole */}
+      <path d="M -16 2 L -34 10" style={{ stroke: NAVY }} strokeWidth="1" />
+      <g transform={`translate(${-34 - BANNER_W} 0)`}>
+        <path d={bannerPath(0)} style={{ fill: 'var(--color-surface-raised)', stroke: 'var(--color-line)' }} strokeWidth="1">
+          <animate
+            attributeName="d"
+            dur="1.4s"
+            repeatCount="indefinite"
+            values={`${bannerPath(0)};${bannerPath(1)};${bannerPath(2)};${bannerPath(0)}`}
+          />
+        </path>
+        <text
+          x={BANNER_W / 2}
+          y="15.5"
+          textAnchor="middle"
+          className="font-display"
+          fontSize="13"
+          fontWeight="700"
+          letterSpacing="0.5"
+          style={{ fill: 'var(--color-brand-navy)' }}
+        >
+          {slogan.toUpperCase()}
+        </text>
+      </g>
+      <PropPlane />
+    </g>
+  );
+}
+
+/** Le spectateur au premier plan : casquette, veste, pantalon, baskets. */
+function Hero() {
+  const JACKET = 'var(--color-brand-blue)';
+  return (
+    <g>
+      {/* Jambes et baskets */}
+      <path d="M57 210 L84 210 L82 244 L73 244 L70.5 224 L68 244 L59 244 Z" style={{ fill: NAVY }} />
+      <ellipse cx="63" cy="246" rx="7" ry="3.2" style={{ fill: NAVY }} />
+      <ellipse cx="78" cy="246" rx="7" ry="3.2" style={{ fill: NAVY }} />
+      {/* Bras gauche, le long du corps */}
+      <path d="M57 170 Q51 184 53 200" fill="none" style={{ stroke: NAVY }} strokeWidth="7" strokeLinecap="round" />
+      {/* Veste, avec sa fermeture */}
+      <path d="M54 176 Q54 162 70 160 Q86 162 86 176 L85 213 L55 213 Z" style={{ fill: JACKET }} />
+      <path d="M70 165 L70 212" style={{ stroke: 'var(--color-brand-blue-strong)' }} strokeWidth="1.5" />
+      <path d="M63 160 L70 168 L77 160" fill="none" style={{ stroke: 'var(--color-brand-blue-strong)' }} strokeWidth="2" strokeLinejoin="round" />
+      {/* Tête et casquette */}
+      <rect x="66" y="152" width="8" height="8" rx="2" style={{ fill: NAVY }} />
+      <circle cx="70" cy="144" r="11" style={{ fill: NAVY }} />
+      <path d="M59 142 Q60 129 71 129 Q81 129 82 140 Z" style={{ fill: JACKET }} />
+      <path d="M78 139 L90 140 Q88 143 80 143 Z" style={{ fill: JACKET }} />
+    </g>
+  );
+}
+
+export default function IntroAnimation({ slogan }) {
   const svgRef = useRef(null);
   const [caption, setCaption] = useState(0);
   const [still, setStill] = useState(false);
@@ -101,26 +219,28 @@ export default function IntroAnimation() {
   }, []);
 
   return (
-    <figure className="flex flex-col gap-3">
+    <figure className="flex min-h-0 flex-1 flex-col gap-2">
       <svg
         ref={svgRef}
-        viewBox="0 0 360 300"
-        className="w-full overflow-hidden rounded-lg"
+        viewBox="0 0 360 250"
+        preserveAspectRatio="xMidYMid meet"
+        className="max-h-[46dvh] w-full"
         role="img"
-        aria-label="Au meeting, un spectateur photographie un avion qui passe ; la photo rejoint son Hangar et lui rapporte 50 points."
+        aria-label={`${slogan}. Au meeting, un spectateur photographie un avion qui passe ; la photo rejoint son Hangar et lui rapporte 50 points.`}
       >
-        {/* Sol et foule */}
-        <rect x="0" y="236" width="360" height="64" style={{ fill: GROUND }} />
-        {[120, 150, 178, 205, 232, 262, 292, 322].map((x, i) => (
-          <Spectator key={x} x={x} scale={i % 2 ? 0.9 : 1} />
-        ))}
+        {/* Avion à banderole avec le slogan */}
+        <SloganBanner slogan={slogan} />
 
-        {/* L'avion traverse le ciel (0 à 4,5 s) */}
+        {/* Sol et foule */}
+        <rect x="0" y="196" width="360" height="54" rx="10" style={{ fill: GROUND }} />
+        {CROWD.map(person => <Spectator key={person.x} {...person} />)}
+
+        {/* L'avion de chasse traverse le ciel (0 à 4,5 s) */}
         <g>
           <animateMotion
             dur={CYCLE}
             repeatCount="indefinite"
-            path="M -40 90 L 400 60"
+            path="M -40 78 L 400 52"
             keyPoints="0;1;1"
             keyTimes="0;0.375;1"
             calcMode="linear"
@@ -131,52 +251,50 @@ export default function IntroAnimation() {
         {/* Viseur autour de l'avion au moment de la photo (≈ 3,2 s) */}
         <g style={{ stroke: 'var(--color-brand-blue)' }} strokeWidth="2.5" fill="none" strokeLinecap="round" opacity="0">
           <Show from={2.6} to={3.8} />
-          <path d="M246 56 v-8 h10 M290 48 h10 v8 M300 82 v8 h-10 M256 90 h-10 v-8" />
+          <path d="M246 54 v-8 h10 M290 46 h10 v8 M300 66 v8 h-10 M256 74 h-10 v-8" />
         </g>
 
         {/* Éclair du flash */}
-        <rect width="360" height="300" fill="white" opacity="0">
+        <rect width="360" height="250" fill="white" opacity="0">
           <animate attributeName="opacity" dur={CYCLE} repeatCount="indefinite" values="0;0;0.55;0;0" keyTimes="0;0.265;0.272;0.31;1" />
         </rect>
 
         {/* Le spectateur au premier plan */}
-        <g style={{ fill: NAVY }}>
-          <circle cx="70" cy="203" r="12" />
-          <path d="M56 218 Q70 211 84 218 L87 262 L53 262 Z" />
-          <rect x="57" y="260" width="11" height="34" rx="4" />
-          <rect x="72" y="260" width="11" height="34" rx="4" />
-        </g>
-        {/* Bras baissé, téléphone en main (début et fin) */}
-        <g style={{ stroke: NAVY }} strokeWidth="7" strokeLinecap="round" opacity="1">
+        <Hero />
+        {/* Bras droit baissé, téléphone en main (début et fin) */}
+        <g opacity="1">
           <animate attributeName="opacity" dur={CYCLE} repeatCount="indefinite" calcMode="discrete" values="1;0;1" keyTimes="0;0.18;0.86" />
-          <path d="M80 224 L92 242" fill="none" />
-          <rect x="89" y="236" width="9" height="14" rx="2" style={{ fill: NAVY }} strokeWidth="0" />
+          <path d="M83 170 Q90 182 89 194" fill="none" style={{ stroke: NAVY }} strokeWidth="7" strokeLinecap="round" />
+          <rect x="85" y="188" width="9" height="14" rx="2" style={{ fill: NAVY }} />
         </g>
-        {/* Bras levé, téléphone vers l'avion */}
+        {/* Bras droit levé, téléphone vers l'avion */}
         <g opacity="0">
           <animate attributeName="opacity" dur={CYCLE} repeatCount="indefinite" calcMode="discrete" values="0;1;0" keyTimes="0;0.18;0.86" />
-          <path d="M80 224 L100 192" fill="none" style={{ stroke: NAVY }} strokeWidth="7" strokeLinecap="round" />
-          <rect x="96" y="172" width="11" height="17" rx="2" transform="rotate(-20 101 180)" style={{ fill: NAVY }} />
+          <path d="M83 170 Q97 160 99 140" fill="none" style={{ stroke: NAVY }} strokeWidth="7" strokeLinecap="round" />
+          <g transform="rotate(-18 101 126)">
+            <rect x="95" y="116" width="12" height="19" rx="2.5" style={{ fill: NAVY }} />
+            <rect x="97" y="118.5" width="8" height="12" rx="1" style={{ fill: 'var(--color-brand-cyan)' }} />
+          </g>
           {/* Petit flash au bout du téléphone */}
-          <circle cx="106" cy="174" r="0" fill="white">
+          <circle cx="104" cy="117" r="0" fill="white">
             <animate attributeName="r" dur={CYCLE} repeatCount="indefinite" values="0;0;14;0;0" keyTimes="0;0.265;0.28;0.32;1" />
           </circle>
         </g>
 
         {/* Mon Hangar : la collection où la photo va se ranger */}
         <g>
-          <rect x="214" y="150" width="134" height="76" rx="12" style={{ fill: 'var(--color-surface-raised)', stroke: 'var(--color-line)' }} strokeWidth="1.5" />
-          <text x="226" y="170" className="font-display" fontSize="14" fontWeight="700" style={{ fill: 'var(--color-ink)' }}>MON HANGAR</text>
+          <rect x="214" y="112" width="134" height="74" rx="12" style={{ fill: 'var(--color-surface-raised)', stroke: 'var(--color-line)' }} strokeWidth="1.5" />
+          <text x="226" y="131" className="font-display" fontSize="14" fontWeight="700" style={{ fill: 'var(--color-ink)' }}>MON HANGAR</text>
           {/* Deux avions déjà collectionnés, une place libre */}
           {[226, 266].map(x => (
             <g key={x}>
-              <rect x={x} y="180" width="32" height="24" rx="4" style={{ fill: 'var(--color-brand-blue-soft)' }} />
-              <g transform={`translate(${x + 16} 192) scale(0.7)`}><Jet fill={PALE} /></g>
+              <rect x={x} y="140" width="32" height="24" rx="4" style={{ fill: 'var(--color-brand-blue-soft)' }} />
+              <g transform={`translate(${x + 16} 152) scale(0.7)`}><Jet fill={PALE} /></g>
             </g>
           ))}
-          <rect x="306" y="180" width="32" height="24" rx="4" fill="none" style={{ stroke: 'var(--color-line)' }} strokeWidth="1.5" strokeDasharray="3 3" />
+          <rect x="306" y="140" width="32" height="24" rx="4" fill="none" style={{ stroke: 'var(--color-line)' }} strokeWidth="1.5" strokeDasharray="3 3" />
           {/* Nom de l'avion reconnu, quand la photo arrive */}
-          <text x="226" y="219" fontSize="10.5" fontWeight="600" style={{ fill: 'var(--color-brand-blue)' }} opacity="0">
+          <text x="226" y="178" fontSize="10.5" fontWeight="600" style={{ fill: 'var(--color-brand-blue)' }} opacity="0">
             <Show from={5.6} to={11.6} />
             Dassault Rafale · Or
           </text>
@@ -188,7 +306,7 @@ export default function IntroAnimation() {
           <animateMotion
             dur={CYCLE}
             repeatCount="indefinite"
-            path="M 92 160 Q 200 70 306 180"
+            path="M 88 104 Q 200 40 306 140"
             keyPoints="0;0;1;1"
             keyTimes="0;0.31;0.46;1"
             calcMode="linear"
@@ -198,7 +316,7 @@ export default function IntroAnimation() {
         </g>
 
         {/* +50 pts : la récompense */}
-        <text x="281" y="140" textAnchor="middle" className="font-display" fontSize="24" fontWeight="700" style={{ fill: 'var(--color-reward)' }} opacity="0">
+        <text x="281" y="104" textAnchor="middle" className="font-display" fontSize="24" fontWeight="700" style={{ fill: 'var(--color-reward)' }} opacity="0">
           <Show from={7.8} to={11.6} />
           <animateTransform attributeName="transform" type="translate" dur={CYCLE} repeatCount="indefinite" values="0 8;0 8;0 0;0 0" keyTimes="0;0.65;0.69;1" />
           +50 PTS
@@ -206,9 +324,9 @@ export default function IntroAnimation() {
       </svg>
 
       {/* Légendes : celle du moment, ou toutes si l'animation est figée */}
-      <figcaption className="min-h-14 text-center">
+      <figcaption className="min-h-12 text-center">
         {still ? (
-          <ol className="typo-body flex flex-col gap-1 text-ink">
+          <ol className="typo-body-sm flex flex-col gap-0.5 text-ink">
             {CAPTIONS.map(c => <li key={c.from}>{c.text}</li>)}
           </ol>
         ) : (
