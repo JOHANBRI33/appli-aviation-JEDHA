@@ -7,8 +7,12 @@
  * dedans) posé sur un sol avec deux pistes en perspective.
  *
  * Dessins maison, en bleu nuit très pâle et en couleurs pleines (les nuages ne
- * se voient pas au travers) : c'est un décor, le texte et les
- * cartes du Hangar passent devant et restent lisibles. Rien ne bouge.
+ * se voient pas au travers), avec des contours plus foncés et des détails
+ * (nervures de la voûte, bardage, portes coulissantes et leur rail, enseigne
+ * « HANGAR 1 », vitres et rambarde de la tour, feu de l'antenne, manche à air
+ * rayée, hublots et roues des avions, buissons) : c'est un décor, le texte et
+ * les cartes du Hangar passent devant et restent lisibles. Seuls les feux de
+ * bord de la piste bougent : ils s'allument du bas vers le haut, en boucle.
  * Utilisé par SkyBackground (prop scene="aerodrome"), jamais seul.
  *
  * La scène est posée derrière les badges quand on ouvre le Hangar : le haut du
@@ -27,6 +31,11 @@ const BUILDINGS = 'color-mix(in srgb, var(--color-brand-navy) 24%, var(--color-s
 const OPENINGS = 'color-mix(in srgb, var(--color-brand-navy) 8%, var(--color-surface))';
 const RUNWAY = 'color-mix(in srgb, var(--color-brand-navy) 20%, var(--color-surface))';
 const PLANES = 'color-mix(in srgb, var(--color-brand-navy) 40%, var(--color-surface))';
+// Contours et détails (nervures, montants, vitres) : un bleu nuit un peu plus soutenu
+const OUTLINE = 'color-mix(in srgb, var(--color-brand-navy) 42%, var(--color-surface))';
+const DETAIL = 'color-mix(in srgb, var(--color-brand-navy) 32%, var(--color-surface))';
+// Manche à air rayée (rouge et blanc dans la réalité : ici orange pâle de la charte)
+const SOCK = 'color-mix(in srgb, var(--color-reward) 45%, var(--color-surface))';
 
 export default function AerodromeScene() {
   return (
@@ -37,40 +46,101 @@ export default function AerodromeScene() {
         className="h-44 w-full shrink-0 text-brand-navy lg:h-56"
         fill="currentColor"
       >
-        <g style={{ fill: BUILDINGS }}>
-          {/* Hangar arrondi, portes ouvertes */}
+        {/* Bâtiments, avec un contour plus foncé */}
+        <g style={{ fill: BUILDINGS, stroke: OUTLINE }} strokeWidth="1.2" strokeLinejoin="round">
+          {/* Hangar arrondi */}
           <path d="M14 170 V112 A68 52 0 0 1 150 112 V170 Z" />
-          {/* Tour de contrôle : socle, fût, cabine vitrée, antenne */}
+          {/* Tour de contrôle : socle, fût, cabine vitrée, toit, antenne */}
           <rect x="214" y="142" width="62" height="28" rx="2" />
           <rect x="237" y="72" width="16" height="72" />
           <path d="M227 72 H263 L259 50 H231 Z" />
-          <rect x="231" y="44" width="28" height="6" rx="2" />
+          <rect x="229" y="44" width="32" height="6" rx="2" />
           <rect x="244" y="26" width="2" height="18" />
-          {/* Manche à air */}
+          {/* Mât de la manche à air */}
           <rect x="196" y="128" width="2" height="42" />
-          <path d="M198 128 L214 131 L214 137 L198 140 Z" />
-          {/* Hangar à toit pointu */}
+          {/* Hangar à toit pointu, avec un débord de toit */}
           <path d="M292 170 V122 L336 98 L382 122 V170 Z" />
+          <path d="M288 124 L336 96 L386 124" fill="none" strokeWidth="2.2" strokeLinecap="round" />
+        </g>
+
+        {/* Détails des bâtiments : nervures, bardage, montants, rambarde */}
+        <g fill="none" style={{ stroke: DETAIL }} strokeWidth="1" strokeLinecap="round">
+          {/* Hangar arrondi : nervures de la voûte (arcs plus petits) et bardage vertical */}
+          <path d="M28 112 A54 41 0 0 1 136 112" />
+          <path d="M42 112 A40 30 0 0 1 122 112" />
+          {[22, 30, 38, 126, 134, 142].map(x => <path key={x} d={`M${x} 118 V168`} />)}
+          {/* Tour : bandes du fût, montants des vitres, rambarde du balcon */}
+          {[90, 108, 126].map(y => <path key={y} d={`M237 ${y} H253`} />)}
+          {[238, 245, 252].map(x => <path key={x} d={`M${x} 54 V64`} />)}
+          <path d="M225 72 H265" strokeWidth="1.6" />
+          {[228, 236, 244, 254, 262].map(x => <path key={x} d={`M${x} 72 V76`} />)}
+          {/* Hangar pointu : fermes du pignon et bardage */}
+          <path d="M336 100 V120 M318 110 L336 120 L354 110" />
+          {[298, 376].map(x => <path key={x} d={`M${x} 128 V168`} />)}
+          {/* Bordure du sol */}
+          <path d="M0 169.5 H390" style={{ stroke: OUTLINE }} />
         </g>
 
         {/* Ouvertures et vitres, un peu plus claires que les bâtiments */}
-        <g style={{ fill: OPENINGS }}>
+        <g style={{ fill: OPENINGS, stroke: OUTLINE }} strokeWidth="1">
           <path d="M44 170 V128 H120 V170 Z" />
           <rect x="230" y="54" width="30" height="10" rx="1" />
           <rect x="222" y="150" width="10" height="8" rx="1" />
           <rect x="240" y="150" width="10" height="8" rx="1" />
           <rect x="258" y="150" width="10" height="8" rx="1" />
           <path d="M306 170 V132 H368 V170 Z" />
+          {/* Petites fenêtres hautes du hangar pointu */}
+          {[312, 326, 340, 354].map(x => <rect key={x} x={x} y="124" width="8" height="4" rx="0.8" />)}
         </g>
 
-        {/* Avion rangé dans le hangar pointu, et petit avion devant le hangar arrondi */}
-        <g style={{ fill: PLANES }}>
+        {/* Portes coulissantes à moitié ouvertes, avec leur rail en haut */}
+        <g style={{ fill: BUILDINGS, stroke: OUTLINE }} strokeWidth="1">
+          <rect x="44" y="128" width="16" height="42" />
+          <rect x="104" y="128" width="16" height="42" />
+          <rect x="306" y="132" width="12" height="38" />
+        </g>
+        <g fill="none" style={{ stroke: DETAIL }} strokeWidth="0.8">
+          {[48, 52, 56, 108, 112, 116, 310, 314].map(x => <path key={x} d={`M${x} ${x > 300 ? 134 : 130} V168`} />)}
+          <path d="M40 127 H124 M302 131 H372" strokeWidth="1.6" style={{ stroke: OUTLINE }} />
+        </g>
+
+        {/* Enseigne du hangar arrondi */}
+        <rect x="58" y="96" width="48" height="11" rx="2" style={{ fill: OPENINGS, stroke: OUTLINE }} strokeWidth="1" />
+        <text x="82" y="104.3" textAnchor="middle" fontSize="7" fontWeight="700" letterSpacing="0.8" style={{ fill: OUTLINE }}>
+          HANGAR 1
+        </text>
+
+        {/* Manche à air rayée, gonflée par le vent */}
+        <path d="M198 128 L214 131 L214 137 L198 140 Z" style={{ fill: SOCK, stroke: OUTLINE }} strokeWidth="1" />
+        <path d="M203 129 V139 M208 130 V138" style={{ stroke: 'var(--color-surface-raised)' }} strokeWidth="2.5" />
+        {/* Feu rouge en haut de l'antenne */}
+        <circle cx="245" cy="25" r="2" style={{ fill: 'color-mix(in srgb, var(--color-danger) 55%, var(--color-surface))' }} />
+
+        {/* Avions : celui rangé dans le hangar pointu, et le petit devant le hangar
+            arrondi (hublot, roues, hélice) */}
+        <g style={{ fill: PLANES, stroke: OUTLINE }} strokeWidth="0.8" strokeLinejoin="round">
           <path d="M312 158 C326 156 346 156 356 158 C360 159 362 161 362 162 C360 163 356 164 350 164 L318 164 Z" />
           <path d="M312 158 L308 149 L314 149 L322 158 Z" />
           <rect x="330" y="160" width="20" height="2.5" rx="1.2" />
           <path d="M150 164 C160 162 176 162 184 164 C187 165 188 166 188 167 C186 168 182 168 178 168 L154 168 Z" />
           <path d="M150 164 L147 157 L152 157 L158 164 Z" />
           <rect x="160" y="160" width="14" height="2" rx="1" />
+        </g>
+        <g style={{ fill: OPENINGS }}>
+          <path d="M349 158.2 Q353 158.4 356 160 L349 160 Z" />
+          <path d="M177 163.8 Q181 164 183.5 165.5 L177 165.5 Z" />
+        </g>
+        <g style={{ fill: OUTLINE }}>
+          <circle cx="166" cy="169" r="1.4" />
+          <circle cx="182" cy="169" r="1.4" />
+          <rect x="188.3" y="162.5" width="1.2" height="9" rx="0.6" />
+        </g>
+
+        {/* Petits buissons au pied des bâtiments */}
+        <g style={{ fill: DETAIL }}>
+          <path d="M2 170 Q4 162 9 164 Q12 159 16 165 L16 170 Z" />
+          <path d="M276 170 Q279 163 284 165 Q287 161 291 166 L291 170 Z" />
+          <path d="M383 170 Q385 164 388 165 L390 170 Z" />
         </g>
       </svg>
 
@@ -142,6 +212,57 @@ function thresholdBars(runway) {
   return bars;
 }
 
+/*
+ * Feux de bord de piste : une rangée de petites lampes de chaque côté de la
+ * piste principale, plus petites et plus serrées vers l'horizon. Elles
+ * s'allument l'une après l'autre du bas vers le haut, en boucle (comme les
+ * feux à éclats d'une approche) : chaque paire a un retard un peu plus grand
+ * que celle d'en dessous. Animation CSS (animate-runway-chase) avec
+ * motion-safe: : si l'utilisateur a demandé moins d'animations, elles
+ * restent simplement allumées.
+ */
+const LIGHT_CYCLE_S = 2.4;
+
+function edgeLights(runway) {
+  const lights = [];
+  let y = 10;
+  let gap = 9;
+  while (y < VIEW_H - 8) {
+    const scale = (y - runway.vy) / (VIEW_H - runway.vy);
+    const inset = 3 + 5 * scale;
+    lights.push({
+      y,
+      left: edgeX(runway, runway.left, y) + inset,
+      right: edgeX(runway, runway.right, y) - inset,
+      r: 1.3 + 3 * scale,
+    });
+    y += gap;
+    gap *= 1.18;
+  }
+  // Retard : la lampe du bas s'allume la première, puis on remonte vers l'horizon
+  return lights.map((light, i) => ({
+    ...light,
+    delay: ((lights.length - 1 - i) * LIGHT_CYCLE_S) / lights.length,
+  }));
+}
+
+const LIGHT = 'color-mix(in srgb, var(--color-reward) 40%, white)';
+const LIGHT_GLOW = 'color-mix(in srgb, var(--color-reward) 35%, white)';
+
+function RunwayLights() {
+  return edgeLights(MAIN).flatMap(light => [light.left, light.right].map((x, side) => (
+    <g
+      key={`${light.y}-${side}`}
+      className="motion-safe:animate-runway-chase"
+      style={{ animationDelay: `${light.delay.toFixed(2)}s` }}
+    >
+      {/* Halo autour de la lampe, puis la lampe elle-même */}
+      <circle cx={x.toFixed(1)} cy={light.y.toFixed(1)} r={(light.r * 2.6).toFixed(1)} style={{ fill: LIGHT_GLOW }} opacity="0.5" />
+      <circle cx={x.toFixed(1)} cy={light.y.toFixed(1)} r={light.r.toFixed(1)} style={{ fill: LIGHT }} />
+    </g>
+  )));
+}
+
 function RunwaysInPerspective() {
   return (
     <svg
@@ -170,6 +291,8 @@ function RunwaysInPerspective() {
       {thresholdBars(MAIN).map((points, i) => (
         <polygon key={i} points={points} style={{ fill: 'var(--color-cloud)' }} opacity="0.8" />
       ))}
+
+      <RunwayLights />
     </svg>
   );
 }

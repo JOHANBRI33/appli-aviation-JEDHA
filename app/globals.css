@@ -78,6 +78,15 @@
   /* Ondes radar autour du gros bouton Scanner de l'accueil (ScanHero) : en
      boucle, toujours avec motion-safe:. */
   --animate-scan-ring: scan-ring 2.4s ease-out infinite;
+  /* Feux de bord de piste du décor du Hangar (AerodromeScene) : chaque lampe
+     s'allume brièvement puis redescend, avec un retard qui monte vers
+     l'horizon. Toujours avec motion-safe:. */
+  --animate-runway-chase: runway-chase 2.4s ease-out infinite;
+  @keyframes runway-chase {
+    0%   { opacity: 1; }
+    25%  { opacity: 0.25; }
+    100% { opacity: 0.25; }
+  }
   /* Étoiles qui scintillent autour du 1er du classement (podium). */
   --animate-twinkle: twinkle 2.1s ease-in-out infinite;
   @keyframes twinkle {
