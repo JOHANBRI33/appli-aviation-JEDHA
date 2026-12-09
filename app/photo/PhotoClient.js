@@ -47,7 +47,10 @@
  *   - visiteur : « Crée ton compte pour garder cet avion » (ou « J'ai déjà un
  *     compte ») garde le résultat (reprise.js), puis, au retour, l'avion est
  *     ajouté au Hangar sans rien retoucher.
- * Seul un avion qui a un identifiant du catalogue peut rejoindre le Hangar.
+ * Un avion du catalogue, ou une fiche lue sur Wikidata (« Q… »), peut
+ * rejoindre le Hangar : la fiche Wikidata est d'abord ajoutée au catalogue
+ * par le serveur (app/photo/actions.js, addWikidataAircraft), avec les
+ * points si Gemini l'avait proposée. Sans fiche, pas d'ajout possible.
  *
  * Props :
  *   resume   {boolean}  true au retour de /inscription ou /connexion
@@ -76,6 +79,7 @@ import {
 } from '@/lib/niveaux-identification';
 import { normalizeText } from '@/lib/texte';
 import { dropExpiredPending, savePending, takePending } from './reprise';
+import { addWikidataAircraft } from './actions';
 
 // Retour sur /photo après l'inscription ou la connexion d'un visiteur
 const RESUME_PATH = '/photo?reprise=1';
@@ -1185,6 +1189,9 @@ function AircraftResult({
   const [saveStep, setSaveStep]   = useState(autoSave ? 'saving' : 'idle');
   const [saveError, setSaveError] = useState(null);
   const [saveInfo, setSaveInfo]   = useState(null);   // { warning } ou { count } après l'ajout
+  // Identifiant du catalogue sous lequel l'avion est entré au Hangar (diffère
+  // de aircraftId quand une fiche Wikidata « Q… » vient d'être ajoutée)
+  const [savedId, setSavedId]     = useState(null);
   // Lieu prérempli : celui saisi avant une reconnexion, sinon le dernier lieu
   // utilisé (souvent le même meeting). Ce composant ne s'affiche qu'après
   // une analyse, jamais au rendu serveur : localStorage est donc lisible ici.
@@ -1198,14 +1205,20 @@ function AircraftResult({
   const candidat = result.candidats.find(c => candidateKey(c) === aircraftId);
   const name = fiche?.name ?? candidat?.nom ?? aircraftId;
 
-  // Seul un avion du catalogue peut entrer dans le Hangar. Une fiche venue de
-  // Wikidata sans ajout au catalogue a pour identifiant un numéro « Q… ».
+  // Avion qui peut entrer dans le Hangar : une fiche du catalogue, ou une
+  // fiche venue de Wikidata (identifiant « Q… »), qui sera ajoutée au
+  // catalogue au moment de l'ajout (app/photo/actions.js). Un visiteur
+  // voit alors « Crée ton compte pour garder cet avion ».
   const inCatalogue = Boolean(fiche) && isCatalogueId(fiche.id);
+  const fromWikidata = Boolean(fiche) && !isCatalogueId(fiche.id) && /^Q\d+$/.test(fiche.id ?? '');
+  const canKeep = inCatalogue || fromWikidata;
 
   // Points seulement pour un avion proposé par Gemini (même règle que
-  // earnsPoints dans lib/points.js) ; trouvé par la recherche : 0 point
+  // earnsPoints dans lib/points.js) ; trouvé par la recherche : 0 point.
+  // Une fiche Wikidata vient toujours d'un candidat de Gemini.
   const proposedIds = proposedCatalogueIds(result);
-  const earnsPoints = proposedIds.includes(aircraftId);
+  const proposedByGemini = result.candidats.some(c => c.aircraft_id === aircraftId);
+  const earnsPoints = proposedIds.includes(aircraftId) || (fromWikidata && proposedByGemini);
   const points = earnsPoints ? pointsForRarity(fiche?.rarity) : 0;
 
   function addToHangar() {
@@ -1226,8 +1239,33 @@ function AircraftResult({
       setSaveStep('idle');
       return;
     }
+
+    // Fiche Wikidata (« Q… ») : l'avion est d'abord ajouté au catalogue par
+    // le serveur, puis il entre au Hangar sous son nouvel identifiant
+    let catalogueId = aircraftId;
+    let savedProposedIds = proposedIds;
+    if (fromWikidata) {
+      const added = await addWikidataAircraft({
+        wikidataId: aircraftId,
+        name: candidat?.nom ?? name,
+        category: result.categorie,
+      });
+      if (!added.ok && added.code === 'logged-out') {
+        await savePending({ result, aircraftId, chosenByUser, place, photos, coverKey: photoChoice.coverKey, attemptId, autoSave });
+        router.push(loginUrl(RESUME_PATH));
+        return;
+      }
+      if (!added.ok) {
+        setSaveError(added.message);
+        setSaveStep('idle');
+        return;
+      }
+      catalogueId = added.id;
+      if (proposedByGemini) savedProposedIds = [...new Set([...proposedIds, added.id])];
+    }
+
     const saved = await saveSeenCapture({
-      aircraftId,
+      aircraftId: catalogueId,
       photos,
       coverKey: photoChoice.coverKey,
       attemptId,
@@ -1238,8 +1276,10 @@ function AircraftResult({
         level: result.niveau,
         // 1er candidat de Gemini AVANT le croisement avec le ciel
         proposedName: gemini?.nom ?? null,
-        proposedId: isCatalogueId(gemini?.aircraft_id) ? gemini.aircraft_id : null,
-        proposedIds,
+        proposedId: isCatalogueId(gemini?.aircraft_id)
+          ? gemini.aircraft_id
+          : (gemini?.aircraft_id && gemini.aircraft_id === aircraftId ? catalogueId : null),
+        proposedIds: savedProposedIds,
         confidence: gemini?.confiance ?? null,  // 0–100, sans la hausse du ciel, converti à l'enregistrement
       },
     });
@@ -1266,6 +1306,7 @@ function AircraftResult({
       return;
     }
     writeLastPlace(place.trim());
+    setSavedId(catalogueId);
     setSaveInfo({ warning: saved.warning ?? null, count: saved.count ?? 0 });
     setSaveStep(saved.status); // 'added', 'gallery-added' ou 'already-seen'
   }
@@ -1303,7 +1344,7 @@ function AircraftResult({
   if (saveStep === 'added' || saveStep === 'already-seen' || saveStep === 'gallery-added') {
     return (
       <SavedView
-        aircraftId={aircraftId}
+        aircraftId={savedId ?? aircraftId}
         name={name}
         rarity={fiche?.rarity}
         points={saveStep === 'added' ? points : null}
@@ -1315,7 +1356,7 @@ function AircraftResult({
     );
   }
 
-  const canAdd = inCatalogue && photoChoice.keptKeys.length > 0 && attemptId;
+  const canAdd = canKeep && photoChoice.keptKeys.length > 0 && attemptId;
 
   return (
     <div className="flex flex-1 flex-col">
@@ -1405,6 +1446,10 @@ function AircraftResult({
         {canAdd && !loggedIn && !autoSave ? (
           // Visiteur : l'avion rejoindra son Hangar une fois le compte créé
           <>
+            <p className="typo-body-sm text-center text-ink-muted">
+              Tu veux garder cette photo dans ton Hangar ? Crée ton compte ou connecte-toi :
+              l’avion y sera ajouté tout seul.
+            </p>
             <button
               type="button"
               onClick={() => keepForLater(SIGN_UP_TO_KEEP)}
