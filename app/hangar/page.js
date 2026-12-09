@@ -141,7 +141,7 @@ async function HangarContent() {
       {/* Accès au classement, juste sous le score */}
       <Link
         href="/classement"
-        className="-mt-2 flex min-h-11 items-center gap-1.5 self-end text-sm font-semibold text-brand-blue"
+        className="gloss -mt-2 flex min-h-11 items-center gap-1.5 self-end rounded-full border border-line bg-surface-raised px-4 text-sm font-semibold text-brand-blue"
       >
         <TrophyIcon className="h-4.5 w-4.5" />
         Voir le classement

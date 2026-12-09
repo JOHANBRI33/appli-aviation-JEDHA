@@ -91,7 +91,7 @@ export default function CalendrierClient({ events }) {
               className="flex min-h-11 shrink-0 items-center"
             >
               <span
-                className={`rounded-full border px-3.5 py-2 text-sm leading-4.5
+                className={`gloss rounded-full border px-3.5 py-2 text-sm leading-4.5
                             ${active
                               ? 'border-brand-navy bg-brand-navy font-semibold text-on-brand'
                               : 'border-line bg-surface-raised font-medium text-ink'}`}
@@ -149,13 +149,13 @@ function EventRow({ event, live }) {
             <span className="truncate">{event.place}</span>
           </p>
           {event.note && <p className="typo-credit text-ink-muted">{event.note}</p>}
-          <div className="flex flex-wrap gap-x-4">
+          <div className="flex flex-wrap gap-2 pt-1">
             {event.url && (
               <a
                 href={event.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex min-h-11 items-center gap-1 text-[13px] font-semibold text-brand-blue"
+                className="gloss flex min-h-11 items-center gap-1.5 rounded-full border border-line bg-surface-raised px-3.5 text-[13px] font-semibold text-brand-blue"
               >
                 {/* Un événement repéré sur OpenAgenda renvoie vers sa page OpenAgenda */}
                 {event.source === 'openagenda' ? 'Voir sur OpenAgenda' : 'Site officiel'}
@@ -169,7 +169,7 @@ function EventRow({ event, live }) {
               <a
                 href={`/api/evenements/${event.id}/agenda`}
                 download={`${event.id}.ics`}
-                className="flex min-h-11 items-center gap-1 text-[13px] font-semibold text-brand-blue"
+                className="gloss flex min-h-11 items-center gap-1.5 rounded-full border border-line bg-surface-raised px-3.5 text-[13px] font-semibold text-brand-blue"
               >
                 <CalendarPlusIcon className="h-3.5 w-3.5" />
                 Ajouter à mon agenda

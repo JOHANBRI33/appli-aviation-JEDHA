@@ -91,7 +91,7 @@ export default function HangarTabs({ seen, collection, afterTabs = null }) {
               className={`min-h-11 flex-1 rounded-[11px] text-sm
                           ${active
                             // Onglet actif en bleu (charte : brand-blue = onglet actif), bien visible sur le ciel
-                            ? 'bg-brand-blue font-semibold text-on-brand shadow-tab'
+                            ? 'gloss bg-brand-blue font-semibold text-on-brand shadow-tab'
                             : 'font-medium text-ink'}`}
             >
               {label}
@@ -148,7 +148,7 @@ export default function HangarTabs({ seen, collection, afterTabs = null }) {
                     className="flex min-h-11 shrink-0 items-center"
                   >
                     <span
-                      className={`rounded-full border px-3.5 py-2 text-sm leading-4.5
+                      className={`gloss rounded-full border px-3.5 py-2 text-sm leading-4.5
                                   ${active
                                     ? 'border-brand-navy bg-brand-navy font-semibold text-on-brand'
                                     : 'border-line bg-surface-raised font-medium text-ink'}`}

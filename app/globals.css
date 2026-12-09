@@ -357,9 +357,10 @@
    btn-icon-move : sur la grande carte de l'accueil, l'appareil photo bascule
                    et la flèche avance au survol ou à l'appui
    scan-halo  : un halo bleu « respire » autour du bouton Scanner de la barre du bas
-   btn-3d     : relief, une tranche plus foncée sous le bouton (bordure, pas une
-                ombre) ; à l'appui, le bouton descend dans sa tranche
-                (btn-3d-light : boutons clairs, btn-3d-danger : boutons rouges)
+   btn-3d     : bouton principal brillant en gélule : reflet en haut, liseré
+                clair intérieur, halo bleu, majuscules espacées (btn-3d-danger :
+                le même en rouge) ; btn-3d-light : boutons clairs et cartes,
+                relief par une tranche plus foncée sous le bouton
    Rien ne bouge si l'utilisateur a demandé moins d'animations. */
 @utility btn-press {
   transition: transform 120ms ease-out, background-color 150ms ease-out;
@@ -453,14 +454,33 @@
    Bleu (principal) : tranche brand-blue-strong ; clair (secondaire) : tranche line.
    À l'appui, le bouton descend de 3 px et sa tranche disparaît. */
 @utility btn-3d {
-  border-bottom: 4px solid var(--color-brand-blue-strong);
+  /* Bouton brillant en gélule (modèle « boutons à effet lumière », 09/12/2026) :
+     forme de gélule, reflet clair sur la moitié haute, fin liseré clair à
+     l'intérieur du bord, halo bleu sous le bouton, texte en majuscules
+     espacées. À l'appui, le bouton descend un peu et son halo se resserre. */
+  border-radius: 9999px !important;
+  border: 0;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
   background-image: linear-gradient(
     to bottom,
-    color-mix(in srgb, var(--color-surface-raised) 14%, transparent),
-    transparent 55%
+    color-mix(in srgb, var(--color-surface-raised) 38%, transparent) 0%,
+    color-mix(in srgb, var(--color-surface-raised) 10%, transparent) 46%,
+    transparent 54%,
+    color-mix(in srgb, var(--color-ink) 12%, transparent) 100%
   );
-  transition: transform 100ms ease-out, border-bottom-width 100ms ease-out;
-  &:active { transform: translateY(3px); border-bottom-width: 1px; }
+  box-shadow:
+    inset 0 0 0 4px var(--color-brand-blue),
+    inset 0 0 0 5px color-mix(in srgb, var(--color-surface-raised) 55%, transparent),
+    0 8px 20px color-mix(in srgb, var(--color-brand-blue) 45%, transparent);
+  transition: transform 100ms ease-out, box-shadow 100ms ease-out;
+  &:active {
+    transform: translateY(2px);
+    box-shadow:
+      inset 0 0 0 4px var(--color-brand-blue-strong),
+      inset 0 0 0 5px color-mix(in srgb, var(--color-surface-raised) 45%, transparent),
+      0 3px 8px color-mix(in srgb, var(--color-brand-blue) 40%, transparent);
+  }
   @media (prefers-reduced-motion: reduce) {
     transition: none;
   }
@@ -477,12 +497,76 @@
 }
 
 /* Relief des boutons rouges (supprimer, retirer) : tranche rouge foncé. */
+/* Bouton secondaire brillant, en blanc : même gélule que btn-3d (reflet,
+   liseré intérieur, majuscules espacées), halo bleu nuit léger. Pour les vrais
+   boutons clairs (Créer un compte, Se déconnecter, Partager…), pas les cartes. */
+@utility btn-gloss-light {
+  border-radius: 9999px !important;
+  border: 0 !important;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  background-image: linear-gradient(
+    to bottom,
+    var(--color-surface-raised) 0%,
+    var(--color-surface-raised) 46%,
+    color-mix(in srgb, var(--color-brand-blue-soft) 70%, var(--color-surface-raised)) 54%,
+    var(--color-brand-blue-soft) 100%
+  );
+  box-shadow:
+    inset 0 0 0 1.5px color-mix(in srgb, var(--color-ink) 16%, var(--color-line)),
+    inset 0 0 0 4px var(--color-surface-raised),
+    inset 0 0 0 5px color-mix(in srgb, var(--color-brand-blue) 18%, transparent),
+    0 6px 16px color-mix(in srgb, var(--color-brand-navy) 14%, transparent);
+  transition: transform 100ms ease-out, box-shadow 100ms ease-out;
+  &:active {
+    transform: translateY(2px);
+    box-shadow:
+      inset 0 0 0 1.5px color-mix(in srgb, var(--color-ink) 16%, var(--color-line)),
+      inset 0 0 0 4px var(--color-surface-raised),
+      inset 0 0 0 5px color-mix(in srgb, var(--color-brand-blue) 18%, transparent),
+      0 2px 6px color-mix(in srgb, var(--color-brand-navy) 14%, transparent);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+/* Reflet brillant à ajouter à un élément qui garde sa forme et sa couleur :
+   pastilles de filtre, onglet actif, icônes du menu de l'accueil, petits
+   liens-boutons. Moitié haute plus claire, fine ligne de lumière en haut,
+   petite ombre portée. */
+@utility gloss {
+  background-image: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--color-surface-raised) 34%, transparent) 0%,
+    color-mix(in srgb, var(--color-surface-raised) 8%, transparent) 48%,
+    transparent 52%,
+    color-mix(in srgb, var(--color-ink) 6%, transparent) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--color-surface-raised) 70%, transparent),
+    0 3px 8px color-mix(in srgb, var(--color-brand-navy) 12%, transparent);
+}
+
 @utility btn-3d-danger {
-  border-bottom-width: 4px;
-  border-bottom-style: solid;
-  border-bottom-color: color-mix(in srgb, var(--color-danger) 65%, var(--color-ink));
-  transition: transform 100ms ease-out, border-bottom-width 100ms ease-out;
-  &:active { transform: translateY(3px); border-bottom-width: 1.5px; }
+  /* Même bouton brillant que btn-3d, en rouge (actions qui suppriment) */
+  border-radius: 9999px !important;
+  border: 0;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  background-image: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--color-surface-raised) 34%, transparent) 0%,
+    color-mix(in srgb, var(--color-surface-raised) 8%, transparent) 46%,
+    transparent 54%,
+    color-mix(in srgb, var(--color-ink) 14%, transparent) 100%
+  );
+  box-shadow:
+    inset 0 0 0 4px var(--color-danger),
+    inset 0 0 0 5px color-mix(in srgb, var(--color-surface-raised) 50%, transparent),
+    0 8px 20px color-mix(in srgb, var(--color-danger) 40%, transparent);
+  transition: transform 100ms ease-out, box-shadow 100ms ease-out;
+  &:active { transform: translateY(2px); }
   @media (prefers-reduced-motion: reduce) {
     transition: none;
   }
