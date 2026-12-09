@@ -23,6 +23,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { connection } from 'next/server';
 import SkyBackground from '@/components/SkyBackground';
+import LegalFooter from '@/components/LegalFooter';
 import {
   CameraIcon, WarehouseIcon, SearchIcon, CalendarIcon, ChevronRightIcon, TrophyIcon, RadarIcon,
   CircleUserIcon, PlaneIcon, AwardIcon,
@@ -109,6 +110,9 @@ export default function Home() {
       <Suspense fallback={null}>
         <HomeContent />
       </Suspense>
+
+      {/* Liens légaux : mentions légales, confidentialité, CGU, contact */}
+      <LegalFooter className="mt-auto pt-10" />
     </main>
   );
 }
