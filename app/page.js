@@ -36,7 +36,7 @@ import ScanHero from '@/components/ScanHero';
 import { getUpcomingEvents } from '@/lib/evenements';
 import LegalFooter from '@/components/LegalFooter';
 import {
-  WarehouseIcon, SearchIcon, CalendarIcon, ChevronRightIcon, TrophyIcon, RadarIcon,
+  SearchIcon, CalendarIcon, ChevronRightIcon, TrophyIcon, RadarIcon,
   CircleUserIcon, InfoIcon,
 } from '@/components/icons';
 import HangarTile from '@/components/HangarTile';
@@ -254,12 +254,12 @@ function HomeView({ pseudo = null, avatar = null, photoUrl = null, points = null
 
       <ScanHero text="Un avion passe ? Prends-le en photo." />
 
-      {/* Menu : les autres écrans, en icônes rondes (Recherche est dans la barre du bas) */}
-      <nav aria-label="Accès rapides" className="grid grid-cols-4 gap-2">
-        <MenuIcon href="/hangar"     Icon={WarehouseIcon} label="Hangar"     tone="navy" />
-        <MenuIcon href="/classement" Icon={TrophyIcon}    label="Classement" tone="reward" />
-        <MenuIcon href="/calendrier" Icon={CalendarIcon}  label="Calendrier" />
-        <MenuIcon href="/ciel"       Icon={RadarIcon}     label="Ciel" />
+      {/* Menu : seulement les écrans absents de la barre du bas (Hangar, Recherche
+          et Calendrier y sont déjà ; le Hangar s'ouvre aussi par « Avions vus »,
+          le Calendrier par la carte « Prochain meeting ») */}
+      <nav aria-label="Accès rapides" className="grid grid-cols-2 gap-3">
+        <MenuIcon href="/classement" Icon={TrophyIcon} label="Classement" text="Ton rang" tone="reward" />
+        <MenuIcon href="/ciel"       Icon={RadarIcon}  label="Le ciel" text="Avions autour de toi" />
       </nav>
 
       {nextEvent && <NextMeetingCard event={nextEvent} />}
@@ -282,19 +282,24 @@ function Stat({ href, value, label, reward = false, divided = false }) {
 }
 
 const MENU_TONES = {
-  navy: 'bg-brand-navy text-on-brand border-brand-navy',
   reward: 'bg-reward-soft text-reward-text border-line',
   blue: 'bg-surface-raised text-brand-blue border-line',
 };
 
-/** Une entrée du menu : grande icône dans un carré arrondi, et son nom dessous. */
-function MenuIcon({ href, Icon, label, tone = 'blue' }) {
+/** Une entrée du menu : icône dans un carré arrondi, le nom et une ligne d'explication à côté. */
+function MenuIcon({ href, Icon, label, text, tone = 'blue' }) {
   return (
-    <Link href={href} className="flex flex-col items-center gap-1.5 text-[13px] font-semibold text-ink btn-press">
-      <span className={`gloss flex h-16 w-16 items-center justify-center rounded-[20px] border ${MENU_TONES[tone]}`}>
-        <Icon className="h-7 w-7" />
+    <Link
+      href={href}
+      className="flex items-center gap-3 rounded-lg border border-line bg-surface-raised p-3 btn-3d-light btn-fill"
+    >
+      <span className={`gloss flex h-12 w-12 shrink-0 items-center justify-center rounded-[16px] border ${MENU_TONES[tone]}`}>
+        <Icon className="h-6 w-6" />
       </span>
-      {label}
+      <span className="flex min-w-0 flex-col">
+        <span className="font-bold text-ink">{label}</span>
+        <span className="truncate text-[12px] text-ink-muted">{text}</span>
+      </span>
     </Link>
   );
 }
