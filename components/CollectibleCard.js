@@ -38,15 +38,9 @@ import RarityBadge from '@/components/RarityBadge';
 import RarityTag from '@/components/RarityTag';
 import { PlaneIcon } from '@/components/icons';
 import { RARITY_LEVELS } from '@/lib/points';
+import { BRONZE, ARGENT, OR, PLATINE, VIOLET } from '@/lib/metaux';
 
 // ─── Métal de chaque niveau (Figma : fills du composant, par variante) ───────
-
-const metal = stops => `linear-gradient(135deg, ${stops})`;
-const BRONZE  = metal('#dcb48e 0%, #9c6237 30%, #673a1a 55%, #9c6237 78%, #2b1608 100%');
-const ARGENT  = metal('#ffffff 0%, #c9d3df 30%, #6b7a8f 55%, #c9d3df 78%, #2b3442 100%');
-const OR      = metal('#fff7a8 0%, #ffd000 30%, #d99a00 55%, #ffd000 78%, #5c3d00 100%');
-const PLATINE = metal('#e6f7ff 0%, #7fd3ff 30%, #2a9de0 55%, #7fd3ff 78%, #0b3a66 100%');
-const VIOLET  = metal('#f4ebff 0%, #b48cff 30%, #7a3fd6 55%, #b48cff 78%, #2a0d57 100%');
 
 const THEMES = {
   1: { frame: BRONZE,  accent: BRONZE,  dark: '#2b1608', number: '#c58a5c', holo: 0 },
