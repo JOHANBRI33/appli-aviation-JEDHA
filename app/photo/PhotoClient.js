@@ -11,7 +11,10 @@
  *   1b. 'choosing' : plusieurs photos → miniatures, badge « La plus nette »
  *                  (netteté seule, lib/qualite-photo.js) et indices ; la plus
  *                  nette est proposée, l'utilisateur peut en toucher une autre.
- *                  Une seule photo (appareil photo) passe directement à 2.
+ *                  Appareil photo : chaque photo prise revient ici, pour en
+ *                  prendre d'autres (« Une autre photo », 10 au plus) avant
+ *                  de lancer l'analyse. Une seule photo de la galerie passe
+ *                  directement à 2.
  *   1c. 'locating' : photo qui vient d'être prise (appareil photo, moins de
  *                  10 min) et position jamais demandée → « Utiliser ta
  *                  position ? » (pour reconnaître les avions qui passent
@@ -422,8 +425,10 @@ export default function PhotoClient({ resume = false, loggedIn = false, catalogu
       setStep('error');
       return;
     }
-    // Une seule photo (appareil photo) : analyse tout de suite, comme avant
-    if (added.length === 1) {
+    // Appareil photo : on passe toujours par l'écran de choix, pour prendre
+    // d'autres photos du même avion (10 au plus) avant de lancer l'analyse.
+    // Une seule photo de la galerie : analyse tout de suite, comme avant.
+    if (added.length === 1 && !fromCamera) {
       setSentKey(added[0].key);
       identifyItem(added[0]);
       return;
@@ -1014,8 +1019,10 @@ function SeriesView({ items, bestKey, selectedKey, notice, canAddMore, onSelect,
         <div className="flex flex-col gap-1.5">
           <h1 className="typo-title-lg text-ink">Tes photos</h1>
           <p className="typo-body text-ink-muted">
-            Touche la photo à analyser. On te propose la plus nette, c’est toi qui choisis.
+            Prends d’autres photos du même avion si tu veux, puis touche celle à analyser.
+            On te propose la plus nette, c’est toi qui choisis.
           </p>
+          <p className="typo-data text-ink-muted">{items.length} / {MAX_SERIES} photos</p>
         </div>
 
         {notice && <p role="status" className="typo-body-sm rounded-md bg-brand-blue-soft px-3.5 py-3 text-ink">{notice}</p>}
@@ -1042,7 +1049,7 @@ function SeriesView({ items, bestKey, selectedKey, notice, canAddMore, onSelect,
           <div className="flex gap-3">
             <button type="button" onClick={onAddCamera} className={`${OUTLINE_BUTTON} lg:hidden`}>
               <CameraIcon />
-              Une autre
+              Une autre photo
             </button>
             <button type="button" onClick={onAddGallery} className={OUTLINE_BUTTON}>
               <ImageIcon />
