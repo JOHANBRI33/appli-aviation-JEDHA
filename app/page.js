@@ -14,13 +14,13 @@
 // La barre de navigation du bas est ajoutée par app/layout.js.
 //
 // Première visite (compte ou visiteur) : la présentation « Comment ça marche »
-// (components/WelcomeIntro.js, 4 pages) remplace l'accueil jusqu'à
+// (components/WelcomeIntro.js, 4 étapes avec écrans animés) remplace l'accueil jusqu'à
 // « Commencer » ; un lien « Comment ça marche ? » en bas permet de la revoir.
 //
 // Visiteur sans compte : l'accueil présente l'appli (VisitorHome) et met en
-// avant le même gros bouton rond (« Identifier », /photo marche sans compte), avec
-// « Créer un compte » et « Se connecter » en dessous (Recherche et Calendrier
-// sont dans la barre du bas).
+// avant le même gros bouton rond (« Identifier » : /photo demande la connexion
+// depuis le 10/12/2026, puis y revient), avec « Créer un compte » et « Se
+// connecter » en dessous (Recherche et Calendrier sont dans la barre du bas).
 //
 // La session et le Hangar se lisent dans un seul bloc <Suspense> (cookies,
 // cacheComponents). Rien n'est affiché pendant cette lecture (très courte) :
@@ -324,7 +324,7 @@ function NextMeetingCard({ event }) {
 
 /**
  * Accueil d'un visiteur sans compte : ce qu'est l'appli, « Identifier un
- * avion » en action principale (sans compte), puis créer un compte ou se
+ * avion » en action principale (connexion demandée, puis retour au Scanner), puis créer un compte ou se
  * connecter, et les écrans ouverts à tous (recherche, calendrier).
  */
 function VisitorHome() {
@@ -339,15 +339,16 @@ function VisitorHome() {
         <h1 className="typo-title-lg pt-3 text-center text-ink">Quel est cet avion ?</h1>
 
         <div className="flex flex-1 items-center justify-center py-4">
-          <ScanHero label="Identifier" text="Appuie et prends l’avion en photo" />
+          {/* /photo demande la connexion puis revient au Scanner */}
+          <ScanHero label="Identifier" text="Connecte-toi et prends un avion en photo" />
         </div>
 
         <ScrollHint text="Plus bas : créer un compte" />
       </section>
 
       <p className="typo-body pt-2 text-ink-muted">
-        Flight Hunter reconnaît l’avion et te montre sa fiche, sans compte. Avec un compte, chaque avion
-        vu en vrai rejoint ton Hangar et te rapporte des points et des badges.
+        Prends un avion en photo : Flight Hunter le reconnaît et te montre sa fiche. Chaque avion
+        vu en vrai rejoint ton Hangar et te rapporte des points et des badges. Il suffit d’un compte gratuit.
       </p>
 
       <div className="flex flex-col items-center gap-1 pt-4">

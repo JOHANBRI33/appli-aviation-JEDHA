@@ -589,6 +589,12 @@ export default function PhotoClient({ resume = false, loggedIn = false, catalogu
       const data = await readJson(response);
       if (controller.signal.aborted && !timedOut) return;
 
+      // Session expirée ou absente : connexion, puis retour sur le Scanner
+      if (data?.code === 'connexion') {
+        router.push(loginUrl('/photo'));
+        return;
+      }
+
       // Limite d'analyses atteinte (lib/quota.js)
       if (data?.code === 'quota-visiteur') {
         setStep('quota');
