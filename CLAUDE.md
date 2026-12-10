@@ -106,6 +106,7 @@ Priorité absolue : une boucle simple qui marche de bout en bout, plutôt que be
   - `010_profile_photo.sql` : colonne `profiles.photo_path` (lisible seulement par son propriétaire, fonction `my_profile_photo_path()`), bucket privé `profile-photos` et ses règles, à exécuter dans Supabase
   - `012_capture_photos.sql` : table `capture_photos` (galerie, 5 photos au plus, couverture comprise), copie des photos existantes, RLS, trigger qui protège la couverture, `captures_guard` : la couverture peut changer vers une photo de la galerie ; requête de vérification à lancer avant, à exécuter dans Supabase (le code marche sans : couverture seule)
   - `013_admin.sql` : table `admins` (aucun droit pour anon / authenticated, remplie dans l'éditeur SQL par pseudo, requête en fin de fichier), fonctions `is_admin()` et `get_admin_stats()` (SECURITY DEFINER, refusée hors administrateurs), à exécuter dans Supabase
+  - `014_chatbot_views.sql` : schéma `chatbot` (non exposé par l'API) avec 3 vues en lecture, rattachées à `user_id` : `user_photos` (une ligne par photo gardée), `user_hangar` (une ligne par avion du Hangar, points compris), `aircraft` (catalogue visible) ; rôle `n8n_reader` en lecture seule sur ces vues, créé sans mot de passe (activation à la main, voir fin du fichier), à exécuter dans Supabase
   - `011_capture_identification.sql` : colonnes `identification_level`, `proposed_name`, `proposed_aircraft_id`, `proposed_aircraft_ids` de `captures` (ce que Gemini avait proposé), `get_leaderboard` : 0 point pour un avion choisi hors des candidats, à exécuter dans Supabase (le code marche sans : lecture et écriture refaites sans ces colonnes)
 - `supabase/seed/` : données initiales
   - `aircraft.sql` : 330 appareils (200 avions, 130 hélicoptères) générés par `npm run import:catalogue` (à exécuter après la migration 002)
@@ -320,6 +321,10 @@ La référence est la charte « Flight Hunter » et le Figma « Appli aviation �
 - Photos des fiches : uniquement Wikimedia Commons, avec auteur et licence affichés sous chaque image. Jamais de photos Planespotters, JetPhotos ou Airliners.net.
 - `loadCatalogue()` dans `lib/identification.js` (utilisé seulement par `npm run test:vision`) lit d'abord Supabase (`id, name, manufacturer, recognition_hints`) ; si indisponible, bascule sur `scripts/test-vision/catalogue.json` avec un `console.warn`.
 
+## Chatbot (n8n)
+
+Décision du 10/12/2026 : un chatbot branché avec n8n lit les données d'un utilisateur pour l'informer sur ses photos et ses avions. Il ne lit que les vues du schéma `chatbot` (migration 014), avec le rôle `n8n_reader` (lecture seule, mot de passe gardé hors du dépôt et saisi seulement dans n8n), jamais avec la clé service_role. Chaque requête du chatbot filtre par `user_id`, qui doit venir du serveur de l'appli (session vérifiée), jamais du navigateur ni de ce que tape l'utilisateur. Les photos sont dans le bucket privé `captures` : le chatbot n'a que leur chemin (`photo_path`), pas d'accès au Storage.
+
 ## Façon de travailler
 
 - Une tâche = une branche (`feat/fiche-avion`, `fix/upload-photo`) = une pull request relue par un autre membre.
@@ -340,7 +345,7 @@ APK généré avec [PWABuilder](https://www.pwabuilder.com) à partir de https:/
 
 - Anti-triche : pour le MVP, toute photo (appareil photo ou galerie) compte comme « vu en vrai ». Plus tard : vérifier la date de prise de vue (EXIF) ou n'accepter que l'appareil photo.
 - Anti-triche, points (décision du 07/12/2026) : `proposed_aircraft_ids` est écrit depuis le navigateur ; une écriture directe dans l'API Supabase peut l'omettre (NULL → points) ou y mettre l'avion de son choix. Deux chantiers :
-  - migration 014 (la 012 est prise par `capture_photos`, la 013 par l'espace admin) : trigger qui force `proposed_aircraft_ids = '{}'` à l'INSERT d'une capture `seen` quand la liste est absente (les captures d'avant la 011 gardent leurs points) ;
+  - migration 015 (la 012 est prise par `capture_photos`, la 013 par l'espace admin, la 014 par les vues du chatbot) : trigger qui force `proposed_aircraft_ids = '{}'` à l'INSERT d'une capture `seen` quand la liste est absente (les captures d'avant la 011 gardent leurs points) ;
   - écriture des captures `seen` côté serveur : `/api/identifier` signe son résultat (candidats rattachés au catalogue), une Server Action vérifie la signature et écrit `proposed_*` elle-même, au lieu du navigateur (`lib/enregistrer-capture.js`).
 
 ## Hors périmètre du MVP
