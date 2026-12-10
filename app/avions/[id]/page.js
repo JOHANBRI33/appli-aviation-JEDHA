@@ -28,6 +28,7 @@ import { capturePoints, earnsPoints, pointsForRarity } from '@/lib/points';
 import { getCurrentUser } from '@/lib/auth';
 import { getCapturePhotos, getMyCapture, seenDateFr, signPhotoUrls } from '@/lib/captures';
 import CapturePhotos from '@/components/CapturePhotos';
+import CopiloteChat from '@/components/CopiloteChat';
 
 const FICHE_COLUMNS = [
   'id', 'name', 'manufacturer', 'category', 'description',
@@ -105,7 +106,14 @@ async function AircraftContent({ params, searchParams }) {
 
     return (
       <AircraftSheet fiche={fiche} backHref="/hangar">
-        {panel}
+        {/* Rien à montrer (visiteur, avion pas dans le Hangar) : pas de panneau du bas.
+            Copilote (chatbot n8n) : comptes connectés seulement. */}
+        {(panel || user) ? (
+          <>
+            {panel}
+            {user && <CopiloteChat aircraftName={fiche.name} />}
+          </>
+        ) : null}
       </AircraftSheet>
     );
   }
@@ -117,6 +125,7 @@ async function AircraftContent({ params, searchParams }) {
   return (
     <AircraftSheet fiche={fiche} backHref="/">
       <HangarPanel fiche={fiche} capture={capture} />
+      {user && <CopiloteChat aircraftName={fiche.name} />}
     </AircraftSheet>
   );
 }
