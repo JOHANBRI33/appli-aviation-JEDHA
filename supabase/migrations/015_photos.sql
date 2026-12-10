@@ -1,7 +1,10 @@
 -- 015_photos.sql — refonte : une seule table « photos » pour le Hangar
 --
--- Branche feat/refonte-schema. EN COURS D'ÉCRITURE : ne pas exécuter sur la
--- vraie base. Testée d'abord sur le projet de test flight-hunter-test.
+-- Branche feat/refonte-schema. Testée le 10/12/2026 sur le projet de test
+-- flight-hunter-test (calculs, RLS, triche, reprise de données à l'ancienne,
+-- retour arrière). NE PAS exécuter sur la vraie base avant que le code de
+-- l'appli soit passé sur photos (sinon le Hangar et l'ajout de photos cassent).
+-- Plan de secours : supabase/retour-arriere/015_retour_arriere.sql
 --
 -- Avant : un avion vu = une ligne dans captures + ses photos dans capture_photos.
 -- Après : une ligne par photo dans « photos » ; le Hangar, les points et le
