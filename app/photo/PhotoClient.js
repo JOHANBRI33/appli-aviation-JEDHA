@@ -59,6 +59,8 @@
  * points si Gemini l'avait proposée. Sans fiche, pas d'ajout possible.
  *
  * Props :
+ *   openCamera {boolean} true depuis le gros bouton Scanner (/photo?camera=1) :
+ *                        l'appareil photo intégré s'ouvre directement
  *   resume   {boolean}  true au retour de /inscription ou /connexion
  *                       (?reprise=1) : on réaffiche le résultat gardé
  *   loggedIn {boolean}  false pour un visiteur sans compte
@@ -308,7 +310,7 @@ const SearchIcon = (props) => (
 
 /// ─── Écran principal ─────────────────────────────────────────────────────────
 
-export default function PhotoClient({ resume = false, loggedIn = false, catalogue = [] }) {
+export default function PhotoClient({ resume = false, loggedIn = false, catalogue = [], openCamera = false }) {
   // 'idle' | 'choosing' | 'loading' | 'result' | 'error' | 'quota' | 'resuming' | 'resume-failed'
   const [step, setStep]         = useState(resume ? 'resuming' : 'idle');
   const [notice, setNotice]     = useState(null);   // message sur la série (photos ignorées…)
@@ -358,6 +360,14 @@ export default function PhotoClient({ resume = false, loggedIn = false, catalogu
     seriesRef.current = series;
     sentKeyRef.current = sentKey;
   });
+
+  // Gros bouton Scanner de l'accueil (/photo?camera=1) : l'appareil photo
+  // intégré s'ouvre tout de suite, sans passer par le choix appareil / galerie
+  // (façon Shazam). S'il ne s'ouvre pas, CameraBurst propose l'appareil photo
+  // du téléphone. En le fermant, on retrouve ce choix.
+  useEffect(() => {
+    if (openCamera && !resume) setCameraMode('new');
+  }, [openCamera, resume]);
 
   // Photo gardée par un visiteur qui n'est jamais revenu : effacée après 24 h
   useEffect(() => {

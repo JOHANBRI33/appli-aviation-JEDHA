@@ -85,6 +85,12 @@ export const ChevronLeftIcon = (props) => (
   </Icon>
 );
 
+export const ChevronDownIcon = (props) => (
+  <Icon {...props}>
+    <path d="m6 9 6 6 6-6" />
+  </Icon>
+);
+
 export const ChevronRightIcon = (props) => (
   <Icon {...props}>
     <path d="m9 18 6-6-6-6" />

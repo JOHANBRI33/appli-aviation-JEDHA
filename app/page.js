@@ -1,14 +1,16 @@
 // app/page.js — accueil de Flight Hunter (Server Component)
 //
-// Maquette : piste B de « Flight Hunter — Nouvel accueil » (09/12/2026).
-//   1. logo et rond « Mon compte » (photo, avatar ou initiale : components/Avatar.js),
-//      puis « Bonjour <pseudo> »
-//   2. bande de stats : points, avions vus, place au classement (get_leaderboard)
-//   3. le gros bouton rond Scanner, façon Shazam (components/ScanHero.js),
-//      seule action principale de l'écran, et « Importer une photo »
-//   4. le menu en icônes rondes : Hangar, Classement, Calendrier, Ciel
-//   5. le prochain meeting et son compte à rebours (lib/evenements.js)
-//   6. « Derniers ajouts » : les 4 derniers avions vus en vrai
+// Façon Shazam (décision d'équipe du 10/12/2026) : le premier écran montre
+// presque seulement le très gros bouton Scanner, au centre ; un appui ouvre
+// directement l'appareil photo (/photo?camera=1). Le reste est plus bas.
+//   1. logo et rond « Mon compte » (photo, avatar ou initiale : components/Avatar.js)
+//   2. une ligne de pastilles : points, avions vus, place au classement (get_leaderboard)
+//   3. le très gros bouton rond Scanner (components/ScanHero.js), seule action
+//      principale de l'écran, et « Importer une photo » ; une flèche invite à
+//      faire défiler
+//   plus bas (Classement et Ciel sont dans la barre du bas depuis le 10/12/2026) :
+//   4. le prochain meeting et son compte à rebours (lib/evenements.js)
+//   5. « Derniers ajouts » : les 4 derniers avions vus en vrai
 // La barre de navigation du bas est ajoutée par app/layout.js.
 //
 // Première visite (compte ou visiteur) : la présentation « Comment ça marche »
@@ -17,8 +19,8 @@
 //
 // Visiteur sans compte : l'accueil présente l'appli (VisitorHome) et met en
 // avant le même gros bouton rond (« Identifier » : /photo demande la connexion
-// depuis le 10/12/2026, puis y revient), avec
-// « Créer un compte » et « Se connecter » en dessous.
+// depuis le 10/12/2026, puis y revient), avec « Créer un compte » et « Se
+// connecter » en dessous (Recherche et Calendrier sont dans la barre du bas).
 //
 // La session et le Hangar se lisent dans un seul bloc <Suspense> (cookies,
 // cacheComponents). Rien n'est affiché pendant cette lecture (très courte) :
@@ -37,8 +39,9 @@ import ScanHero from '@/components/ScanHero';
 import { getUpcomingEvents } from '@/lib/evenements';
 import LegalFooter from '@/components/LegalFooter';
 import {
-  SearchIcon, CalendarIcon, ChevronRightIcon, TrophyIcon, RadarIcon,
+  ChevronRightIcon,
   CircleUserIcon, InfoIcon,
+  ChevronDownIcon,
 } from '@/components/icons';
 import HangarTile from '@/components/HangarTile';
 import { getCurrentUser, getMyProfile, getMyProfilePhotoUrl } from '@/lib/auth';
@@ -224,44 +227,47 @@ function nextMeeting(events) {
 function HomeView({ pseudo = null, avatar = null, photoUrl = null, points = null, seenCount = 0, rank = null, nextEvent = null, recent = null }) {
   return (
     <div className="flex flex-col gap-4.5">
-      {/* Logo et « Mon compte » (sur ordinateur, il est dans la barre du haut) */}
-      <header className="flex items-center justify-between gap-3">
-        <span className="flex items-center gap-2.5 lg:hidden">
-          <Image src="/logo-flight-hunter.png" alt="" width={52} height={30} />
-          <span className="font-display text-xl font-bold text-ink uppercase">Flight Hunter</span>
-        </span>
-        <Link
-          href="/compte"
-          aria-label="Mon compte"
-          title="Mon compte"
-          className="-mr-1 flex h-11 w-11 items-center justify-center rounded-full text-brand-navy active:bg-brand-blue-soft lg:hidden"
-        >
-          {pseudo
-            ? <Avatar photoUrl={photoUrl} avatar={avatar} username={pseudo} size={40} />
-            : <CircleUserIcon className="h-8 w-8" />}
-        </Link>
-      </header>
+      {/* Premier écran, façon Shazam (décision d'équipe du 10/12/2026) : à
+          l'ouverture, on ne voit presque que le très gros bouton Scanner, au
+          centre ; un appui ouvre l'appareil photo. Le reste de l'accueil est
+          plus bas, en faisant défiler (ScrollHint). */}
+      <section aria-label="Scanner un avion" className="flex min-h-[calc(100dvh-9.5rem)] flex-col lg:min-h-0">
+        {/* Logo et « Mon compte » (sur ordinateur, il est dans la barre du haut) */}
+        <header className="flex items-center justify-between gap-3">
+          <span className="flex items-center gap-2.5 lg:hidden">
+            <Image src="/logo-flight-hunter.png" alt="" width={52} height={30} />
+            <span className="font-display text-xl font-bold text-ink uppercase">Flight Hunter</span>
+          </span>
+          <Link
+            href="/compte"
+            aria-label="Mon compte"
+            title="Mon compte"
+            className="-mr-1 flex h-11 w-11 items-center justify-center rounded-full text-brand-navy active:bg-brand-blue-soft lg:hidden"
+          >
+            {pseudo
+              ? <Avatar photoUrl={photoUrl} avatar={avatar} username={pseudo} size={40} />
+              : <CircleUserIcon className="h-8 w-8" />}
+          </Link>
+        </header>
 
-      <h1 className="typo-title-lg truncate text-ink">{pseudo ? `Bonjour ${pseudo}` : 'Bonjour'}</h1>
+        <h1 className="sr-only">{pseudo ? `Bonjour ${pseudo}` : 'Bonjour'}</h1>
 
-      {/* Bande de stats : chaque case mène à son écran */}
-      {points !== null && (
-        <div className="grid grid-cols-3 rounded-lg border border-line bg-surface-raised py-3 text-center">
-          <Stat href="/hangar" value={numberFr.format(points)} label="Points" reward />
-          <Stat href="/hangar" value={numberFr.format(seenCount)} label="Avions vus" divided />
-          <Stat href="/classement" value={rank ? `${rank}e` : '—'} label="Classement" />
+        {/* Stats en une ligne discrète : chaque pastille mène à son écran */}
+        {points !== null && (
+          <div className="flex flex-wrap justify-center gap-2 pt-2">
+            <StatChip href="/hangar" value={`${numberFr.format(points)} pts`} reward />
+            <StatChip href="/hangar" value={`${numberFr.format(seenCount)} ${seenCount > 1 ? 'avions' : 'avion'}`} />
+            <StatChip href="/classement" value={rank ? `${rank}e` : 'Pas classé'} />
+          </div>
+        )}
+
+        {/* Le bouton, au centre de l'écran */}
+        <div className="flex flex-1 items-center justify-center py-4">
+          <ScanHero text="Appuie pour scanner un avion" />
         </div>
-      )}
 
-      <ScanHero text="Un avion passe ? Prends-le en photo." />
-
-      {/* Menu : seulement les écrans absents de la barre du bas (Hangar, Recherche
-          et Calendrier y sont déjà ; le Hangar s'ouvre aussi par « Avions vus »,
-          le Calendrier par la carte « Prochain meeting ») */}
-      <nav aria-label="Accès rapides" className="grid grid-cols-2 gap-3">
-        <MenuIcon href="/classement" Icon={TrophyIcon} label="Classement" text="Ton rang" tone="reward" />
-        <MenuIcon href="/ciel"       Icon={RadarIcon}  label="Le ciel" text="Avions autour de toi" />
-      </nav>
+        <ScrollHint text="Plus bas : prochain meeting, derniers avions" />
+      </section>
 
       {nextEvent && <NextMeetingCard event={nextEvent} />}
 
@@ -272,36 +278,26 @@ function HomeView({ pseudo = null, avatar = null, photoUrl = null, points = null
   );
 }
 
-/** Une case de la bande de stats. reward : chiffre orange (les points). */
-function Stat({ href, value, label, reward = false, divided = false }) {
+/** Une pastille de stat (points, avions vus, rang) sous le logo. reward : points en orange. */
+function StatChip({ href, value, reward = false }) {
   return (
-    <Link href={href} className={`flex flex-col gap-0.5 ${divided ? 'border-x border-line' : ''}`}>
-      <span className={`font-display text-[26px] leading-7 font-bold ${reward ? 'text-reward' : 'text-ink'}`}>{value}</span>
-      <span className="font-mono text-[11px] font-medium text-ink-muted uppercase">{label}</span>
+    <Link
+      href={href}
+      className={`gloss flex min-h-9 items-center rounded-full border border-line bg-surface-raised px-3.5 font-display
+                  text-base font-bold ${reward ? 'text-reward-text' : 'text-ink'}`}
+    >
+      {value}
     </Link>
   );
 }
 
-const MENU_TONES = {
-  reward: 'bg-reward-soft text-reward-text border-line',
-  blue: 'bg-surface-raised text-brand-blue border-line',
-};
-
-/** Une entrée du menu : icône dans un carré arrondi, le nom et une ligne d'explication à côté. */
-function MenuIcon({ href, Icon, label, text, tone = 'blue' }) {
+/** Petite flèche en bas du premier écran : il y a la suite plus bas. */
+function ScrollHint({ text }) {
   return (
-    <Link
-      href={href}
-      className="flex items-center gap-3 rounded-lg border border-line bg-surface-raised p-3 btn-3d-light btn-fill"
-    >
-      <span className={`gloss flex h-12 w-12 shrink-0 items-center justify-center rounded-[16px] border ${MENU_TONES[tone]}`}>
-        <Icon className="h-6 w-6" />
-      </span>
-      <span className="flex min-w-0 flex-col">
-        <span className="font-bold text-ink">{label}</span>
-        <span className="truncate text-[12px] text-ink-muted">{text}</span>
-      </span>
-    </Link>
+    <p aria-hidden="true" className="flex flex-col items-center text-xs font-semibold text-ink-muted lg:hidden">
+      {text}
+      <ChevronDownIcon className="h-5 w-5 motion-safe:animate-bounce" />
+    </p>
   );
 }
 
@@ -334,26 +330,28 @@ function NextMeetingCard({ event }) {
 function VisitorHome() {
   return (
     <>
-      <header className="flex flex-col gap-4 pb-6">
-        <span className="flex items-center gap-2.5 lg:hidden">
+      {/* Premier écran, façon Shazam : le gros bouton au centre, le reste plus bas */}
+      <section aria-label="Identifier un avion" className="flex min-h-[calc(100dvh-9.5rem)] flex-col lg:min-h-0">
+        <header className="flex items-center gap-2.5 lg:hidden">
           <Image src="/logo-flight-hunter.png" alt="" width={55} height={30} />
           <span className="font-display text-[22px] font-bold text-ink uppercase">Flight Hunter</span>
-        </span>
-        <div className="flex flex-col gap-2">
-          <h1 className="typo-title-lg text-ink">Quel est cet avion ?</h1>
-          <p className="typo-body text-ink-muted">
-            Prends un avion en photo : Flight Hunter le reconnaît et te montre sa fiche. Chaque avion
-            vu en vrai rejoint ton Hangar et te rapporte des points et des badges. Il suffit d’un compte gratuit.
-          </p>
+        </header>
+        <h1 className="typo-title-lg pt-3 text-center text-ink">Quel est cet avion ?</h1>
+
+        <div className="flex flex-1 items-center justify-center py-4">
+          {/* /photo demande la connexion puis revient au Scanner */}
+          <ScanHero label="Identifier" text="Connecte-toi et prends un avion en photo" />
         </div>
-      </header>
 
-      {/* Action principale : le gros bouton rond comme pour un compte ; /photo
-          demande la connexion puis revient au Scanner */}
-      <ScanHero label="Identifier" text="Connecte-toi et prends un avion en photo." />
+        <ScrollHint text="Plus bas : créer un compte" />
+      </section>
 
+      <p className="typo-body pt-2 text-ink-muted">
+        Prends un avion en photo : Flight Hunter le reconnaît et te montre sa fiche. Chaque avion
+        vu en vrai rejoint ton Hangar et te rapporte des points et des badges. Il suffit d’un compte gratuit.
+      </p>
 
-      <div className="flex flex-col items-center gap-1 pt-6">
+      <div className="flex flex-col items-center gap-1 pt-4">
         <Link
           href="/inscription?suivant=%2F"
           className="typo-label flex h-13.5 w-full items-center justify-center rounded-md border-[1.5px] border-line
@@ -365,11 +363,6 @@ function VisitorHome() {
           J’ai déjà un compte
         </Link>
       </div>
-
-      <nav aria-label="Ouvert à tous" className="flex flex-col gap-3 pt-4 lg:grid lg:grid-cols-2">
-        <ActionCard href="/recherche"  Icon={SearchIcon}   title="Rechercher par type"  text="Fiches, constructeurs, caractéristiques" />
-        <ActionCard href="/calendrier" Icon={CalendarIcon} title="Calendrier des shows" text="Meetings et shows aériens à venir" />
-      </nav>
 
       <HowItWorksLink />
     </>
@@ -385,25 +378,6 @@ function HowItWorksLink() {
     >
       <InfoIcon className="h-4.5 w-4.5" />
       Comment ça marche ?
-    </Link>
-  );
-}
-
-function ActionCard({ href, Icon, title, text, className = '' }) {
-  return (
-    <Link
-      href={href}
-      className={`flex items-center gap-3.5 rounded-lg border border-line bg-surface-raised
-                  px-[18px] py-4 btn-3d-light btn-fill ${className}`}
-    >
-      <span className="flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-md bg-brand-blue-soft text-brand-blue">
-        <Icon className="h-[22px] w-[22px]" />
-      </span>
-      <span className="flex flex-1 flex-col gap-0.5">
-        <span className="text-[17px] font-bold text-ink">{title}</span>
-        <span className="typo-body-sm text-ink-muted">{text}</span>
-      </span>
-      <ChevronRightIcon className="h-5 w-5 text-ink-muted" />
     </Link>
   );
 }

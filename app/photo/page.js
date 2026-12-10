@@ -63,17 +63,20 @@ export default function PhotoPage({ searchParams }) {
 async function PhotoGate({ searchParams }) {
   // ?reprise=1 : retour de /inscription ou /connexion avec un résultat gardé
   // (voir app/photo/reprise.js)
-  const { reprise } = await searchParams;
+  const { reprise, camera } = await searchParams;
   const resume = reprise === '1';
+  // ?camera=1 : gros bouton Scanner de l'accueil, l'appareil photo s'ouvre tout de suite
+  const openCamera = camera === '1';
 
   // Connexion obligatoire pour photographier (en plus du proxy)
-  const user = await requireUser(resume ? '/photo?reprise=1' : '/photo');
+  const backTo = resume ? '/photo?reprise=1' : openCamera ? '/photo?camera=1' : '/photo';
+  const user = await requireUser(backTo);
 
   // Compte sans profil : rien ne pourrait entrer dans le Hangar
   // (captures.user_id → profiles.id). On fait d'abord choisir un pseudo,
   // en gardant la reprise pour après.
   if (user && !(await getMyProfile(user.id))) {
-    redirect(chooseUsernameUrl(resume ? '/photo?reprise=1' : '/photo'));
+    redirect(chooseUsernameUrl(backTo));
   }
 
   // Catalogue indisponible : l'écran marche quand même, sans la recherche
@@ -84,5 +87,5 @@ async function PhotoGate({ searchParams }) {
     console.warn('/photo :', error.message);
   }
 
-  return <PhotoClient resume={resume} loggedIn={Boolean(user)} catalogue={catalogue} />;
+  return <PhotoClient resume={resume} loggedIn={Boolean(user)} catalogue={catalogue} openCamera={openCamera} />;
 }
