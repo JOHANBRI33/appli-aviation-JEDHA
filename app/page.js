@@ -19,7 +19,8 @@
 //
 // Visiteur sans compte : l'accueil présente l'appli (VisitorHome) et met en
 // avant le même gros bouton rond (« Identifier », /photo marche sans compte), avec
-// « Créer un compte » et « Se connecter » en dessous.
+// « Créer un compte » et « Se connecter » en dessous (Recherche et Calendrier
+// sont dans la barre du bas).
 //
 // La session et le Hangar se lisent dans un seul bloc <Suspense> (cookies,
 // cacheComponents). Rien n'est affiché pendant cette lecture (très courte) :
@@ -38,7 +39,7 @@ import ScanHero from '@/components/ScanHero';
 import { getUpcomingEvents } from '@/lib/evenements';
 import LegalFooter from '@/components/LegalFooter';
 import {
-  SearchIcon, CalendarIcon, ChevronRightIcon,
+  ChevronRightIcon,
   CircleUserIcon, InfoIcon,
   ChevronDownIcon,
 } from '@/components/icons';
@@ -341,7 +342,7 @@ function VisitorHome() {
           <ScanHero label="Identifier" text="Appuie et prends l’avion en photo" />
         </div>
 
-        <ScrollHint text="Plus bas : créer un compte, recherche, calendrier" />
+        <ScrollHint text="Plus bas : créer un compte" />
       </section>
 
       <p className="typo-body pt-2 text-ink-muted">
@@ -362,11 +363,6 @@ function VisitorHome() {
         </Link>
       </div>
 
-      <nav aria-label="Ouvert à tous" className="flex flex-col gap-3 pt-4 lg:grid lg:grid-cols-2">
-        <ActionCard href="/recherche"  Icon={SearchIcon}   title="Rechercher par type"  text="Fiches, constructeurs, caractéristiques" />
-        <ActionCard href="/calendrier" Icon={CalendarIcon} title="Calendrier des shows" text="Meetings et shows aériens à venir" />
-      </nav>
-
       <HowItWorksLink />
     </>
   );
@@ -381,25 +377,6 @@ function HowItWorksLink() {
     >
       <InfoIcon className="h-4.5 w-4.5" />
       Comment ça marche ?
-    </Link>
-  );
-}
-
-function ActionCard({ href, Icon, title, text, className = '' }) {
-  return (
-    <Link
-      href={href}
-      className={`flex items-center gap-3.5 rounded-lg border border-line bg-surface-raised
-                  px-[18px] py-4 btn-3d-light btn-fill ${className}`}
-    >
-      <span className="flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-md bg-brand-blue-soft text-brand-blue">
-        <Icon className="h-[22px] w-[22px]" />
-      </span>
-      <span className="flex flex-1 flex-col gap-0.5">
-        <span className="text-[17px] font-bold text-ink">{title}</span>
-        <span className="typo-body-sm text-ink-muted">{text}</span>
-      </span>
-      <ChevronRightIcon className="h-5 w-5 text-ink-muted" />
     </Link>
   );
 }
