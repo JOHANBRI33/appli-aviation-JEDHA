@@ -87,6 +87,50 @@
     25%  { opacity: 0.25; }
     100% { opacity: 0.25; }
   }
+  /* Présentation « Comment ça marche » (WelcomeIntro, IntroScreens) : barre de
+     progression des étapes, et petits écrans animés du téléphone. Les écrans
+     les utilisent toujours avec motion-safe: ; « both » : l'élément est dessiné
+     dans son état final, l'animation part de l'état de départ. */
+  --animate-intro-progress: intro-progress linear both;
+  --animate-intro-plane: intro-plane 2.6s ease-out both;
+  --animate-intro-press: intro-press 2.6s ease-in-out both;
+  --animate-intro-flash: intro-flash 2.6s ease-out both;
+  --animate-intro-radar: intro-radar 2.4s linear both;
+  --animate-intro-rise: intro-rise 0.6s ease-out both;
+  --animate-intro-pop: intro-pop 0.6s ease-out both;
+  --animate-intro-grow: intro-grow 0.7s ease-out both;
+  @keyframes intro-progress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+  @keyframes intro-plane {
+    from { transform: translateX(-130%) translateY(25%); }
+    to   { transform: none; }
+  }
+  @keyframes intro-press {
+    0%, 78%, 100% { transform: none; }
+    84%           { transform: scale(0.82); }
+  }
+  @keyframes intro-flash {
+    0%, 80% { opacity: 0; }
+    85%     { opacity: 0.9; }
+    100%    { opacity: 0; }
+  }
+  @keyframes intro-radar {
+    0%   { opacity: 1; transform: rotate(0deg); }
+    85%  { opacity: 1; transform: rotate(600deg); }
+    100% { opacity: 0; transform: rotate(700deg); }
+  }
+  @keyframes intro-rise {
+    from { opacity: 0; transform: translateY(12px); }
+    to   { opacity: 1; transform: none; }
+  }
+  @keyframes intro-pop {
+    0%   { opacity: 0; transform: scale(0.3); }
+    70%  { opacity: 1; transform: scale(1.1); }
+    100% { opacity: 1; transform: none; }
+  }
+  @keyframes intro-grow {
+    from { transform: scaleY(0); }
+    to   { transform: none; }
+  }
   /* Étoiles qui scintillent autour du 1er du classement (podium). */
   --animate-twinkle: twinkle 2.1s ease-in-out infinite;
   @keyframes twinkle {

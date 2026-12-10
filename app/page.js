@@ -12,7 +12,7 @@
 // La barre de navigation du bas est ajoutée par app/layout.js.
 //
 // Première visite (compte ou visiteur) : la présentation « Comment ça marche »
-// (components/WelcomeIntro.js, 4 pages) remplace l'accueil jusqu'à
+// (components/WelcomeIntro.js, 4 étapes avec écrans animés) remplace l'accueil jusqu'à
 // « Commencer » ; un lien « Comment ça marche ? » en bas permet de la revoir.
 //
 // Visiteur sans compte : l'accueil présente l'appli (VisitorHome) et met en
