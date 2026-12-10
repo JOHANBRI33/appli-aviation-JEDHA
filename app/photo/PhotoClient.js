@@ -75,6 +75,7 @@ import SkyBackground from '@/components/SkyBackground';
 import BackButton from '@/components/BackButton';
 import RarityTag from '@/components/RarityTag';
 import { MapPinIcon } from '@/components/icons';
+import { NEW_PHOTO_EVENT } from '@/components/TopNav';
 import { pointsForRarity } from '@/lib/points';
 import ShinyBadge from '@/components/ShinyBadge';
 import CountUp from '@/components/CountUp';
@@ -654,6 +655,15 @@ export default function PhotoClient({ resume = false, loggedIn = false, catalogu
     setNotice(null);
     setStep('idle');
   }
+
+  // « Importer » de la barre du haut touché alors qu'on est déjà ici :
+  // TopNav envoie NEW_PHOTO_EVENT et on repart de zéro (choix des photos)
+  const onNewPhoto = useEffectEvent(() => restart());
+  useEffect(() => {
+    const listener = () => onNewPhoto();
+    window.addEventListener(NEW_PHOTO_EVENT, listener);
+    return () => window.removeEventListener(NEW_PHOTO_EVENT, listener);
+  }, []);
 
   /** « Scanner un autre avion » après un ajout : rouvre directement l'appareil photo. */
   function scanAgain() {
