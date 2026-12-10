@@ -16,7 +16,8 @@
 // « Commencer » ; un lien « Comment ça marche ? » en bas permet de la revoir.
 //
 // Visiteur sans compte : l'accueil présente l'appli (VisitorHome) et met en
-// avant le même gros bouton rond (« Identifier », /photo marche sans compte), avec
+// avant le même gros bouton rond (« Identifier » : /photo demande la connexion
+// depuis le 10/12/2026, puis y revient), avec
 // « Créer un compte » et « Se connecter » en dessous.
 //
 // La session et le Hangar se lisent dans un seul bloc <Suspense> (cookies,
@@ -327,7 +328,7 @@ function NextMeetingCard({ event }) {
 
 /**
  * Accueil d'un visiteur sans compte : ce qu'est l'appli, « Identifier un
- * avion » en action principale (sans compte), puis créer un compte ou se
+ * avion » en action principale (connexion demandée, puis retour au Scanner), puis créer un compte ou se
  * connecter, et les écrans ouverts à tous (recherche, calendrier).
  */
 function VisitorHome() {
@@ -341,14 +342,15 @@ function VisitorHome() {
         <div className="flex flex-col gap-2">
           <h1 className="typo-title-lg text-ink">Quel est cet avion ?</h1>
           <p className="typo-body text-ink-muted">
-            Prends un avion en photo : Flight Hunter le reconnaît et te montre sa fiche. Avec un compte,
-            chaque avion vu en vrai rejoint ton Hangar et te rapporte des points et des badges.
+            Prends un avion en photo : Flight Hunter le reconnaît et te montre sa fiche. Chaque avion
+            vu en vrai rejoint ton Hangar et te rapporte des points et des badges. Il suffit d’un compte gratuit.
           </p>
         </div>
       </header>
 
-      {/* Action principale : sans compte, le gros bouton rond comme pour un compte */}
-      <ScanHero label="Identifier" text="Sans compte : prends un avion en photo." />
+      {/* Action principale : le gros bouton rond comme pour un compte ; /photo
+          demande la connexion puis revient au Scanner */}
+      <ScanHero label="Identifier" text="Connecte-toi et prends un avion en photo." />
 
 
       <div className="flex flex-col items-center gap-1 pt-6">

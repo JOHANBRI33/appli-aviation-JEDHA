@@ -96,8 +96,16 @@ const MAX_SIZE_BYTES = 5 * 1024 * 1024; // 5 Mo
 const VALID_THINKING_LEVELS = new Set(['minimal', 'low', 'medium', 'high']);
 
 export async function POST(request) {
-  // Visiteur (null) ou compte : décide de la limite et de l'ajout au catalogue
+  // Connexion obligatoire pour identifier un avion (décision d'équipe du
+  // 10/12/2026). La route vérifie elle-même la session, sans compter sur
+  // proxy.js.
   const user = await getCurrentUser();
+  if (!user) {
+    return NextResponse.json(
+      { code: 'connexion', error: 'Connecte-toi pour identifier un avion.' },
+      { status: 401 }
+    );
+  }
 
   // ── Lecture du formulaire multipart ────────────────────────────────────────
   let formData;

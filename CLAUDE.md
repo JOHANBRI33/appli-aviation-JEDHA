@@ -5,7 +5,7 @@
 Application web mobile (PWA) pour passionnés d'aviation.
 Boucle du MVP : l'utilisateur photographie un avion → une IA de vision identifie son type → la fiche s'affiche → l'avion s'ajoute à « Mon Hangar » → l'utilisateur gagne des points et le badge de la rareté de l'avion (Bronze, Argent, Or, Platine, Légendaire).
 
-On peut jouer sans compte (décision du 02/12/2026) : photo, reconnaissance et fiche complète sont ouvertes à tous, avec une limite d'analyses. Le Hangar, la carte à collectionner, le classement, « Mon compte » et « Le ciel autour de moi » restent réservés aux comptes.
+Connexion obligatoire pour photographier et identifier un avion (décision du 10/12/2026, qui remplace celle du 02/12/2026 « jouer sans compte ») : `/photo` est protégée (proxy + `requireUser`) et `/api/identifier` répond 401 (`code: 'connexion'`) sans session. Restent ouverts à tous : l'accueil de présentation, la recherche, les fiches et le calendrier. Le parcours « visiteur » de `/photo` (`reprise.js`) ne sert plus qu'au retour après une session expirée.
 
 Projet de formation : 3 personnes, MVP livré en 6 semaines, environ 180 h au total.
 Priorité absolue : une boucle simple qui marche de bout en bout, plutôt que beaucoup de fonctionnalités.
@@ -67,7 +67,7 @@ Priorité absolue : une boucle simple qui marche de bout en bout, plutôt que be
 - `public/` : logo (`logo-flight-hunter.png`), avatars (`avatars/avatar-01.webp` à `avatar-10.webp`, 768 × 768 px, fond blanc ou transparent), icônes de l'appli (`icons/`) ; `sw.js` (service worker : page `hors-ligne.html` quand le téléphone n'a pas de réseau, rien d'autre en cache) ; `.well-known/assetlinks.json` (lien entre le site et l'appli Android `net.flighthunter.app` : empreinte de la clé de signature)
 - `components/ServiceWorkerRegister.js` : enregistre `public/sw.js` (production seulement), placé dans `app/layout.js`
 - `app/manifest.js` : manifeste de l'appli installable (nom, icônes, couleurs) ; base de l'appli Android : garder `id` et `start_url` à `/`
-- `proxy.js` (remplace `middleware.js` dans Next 16) : rafraîchit la session Supabase et renvoie vers `/connexion` les pages réservées aux comptes (`/hangar`, `/classement`, `/ciel`, `/compte`)
+- `proxy.js` (remplace `middleware.js` dans Next 16) : rafraîchit la session Supabase et renvoie vers `/connexion` les pages réservées aux comptes (`/hangar`, `/classement`, `/ciel`, `/compte`, `/admin`, `/photo`)
 - `lib/supabase/` : clients Supabase (navigateur, serveur, `proxy.js` pour la session, et `admin.js` avec la clé service_role, serveur uniquement)
 - `lib/auth.js` : `getCurrentUser`, `requireUser`, `getMyProfile` (pseudo et avatar lus dans `profiles` ; sans la colonne `avatar`, migration 009 pas encore exécutée, lu sans elle), serveur uniquement
 - `lib/redirection.js` : paramètre `?suivant=` de la connexion, limité aux chemins internes (`safeNextPath`) ; cookie `NEXT_COOKIE` : page de retour après l'inscription, posé par `signUp` quand l'email doit être confirmé et relu par `/auth/confirm` (le lien du mail ne porte pas `suivant`), chemin interne seulement, vérifié à l'écriture et à la lecture
