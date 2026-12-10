@@ -129,7 +129,7 @@ function withRanks(rows) {
 
 /**
  * Cas rare : plus de 100 joueurs classés et je ne suis pas dans la liste.
- * Mon score = la somme des points de ma vue hangar (migration 015), celle
+ * Mon score = la somme des points de ma vue hangar (migration 016), celle
  * d'où get_leaderboard tire aussi les siens. Un avion masqué du catalogue
  * n'y apparaît pas (la vue lit avec mes droits : RLS de aircraft).
  */

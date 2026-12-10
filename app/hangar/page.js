@@ -12,7 +12,7 @@
  *   3. titre « Vus en vrai », puis la progression du catalogue (modèles
  *      différents dans le Hangar / catalogue), recherche, tri et grille de
  *      vignettes (composant client HangarTabs). Plus d'onglet « Collection »
- *      depuis la migration 015 : un avion n'entre au Hangar qu'avec une photo.
+ *      depuis la migration 016 : un avion n'entre au Hangar qu'avec une photo.
  *
  * Le nom, le constructeur et la rareté des avions viennent de la table
  * `aircraft` (catalogue public, en cache). Les captures et le pseudo sont lus
@@ -106,7 +106,7 @@ async function HangarContent() {
     .filter(item => item.aircraft);
 
   // Tous les avions du Hangar sont vus en vrai (plus de collection depuis la
-  // migration 015), déjà du plus récent au plus ancien (getMyCaptures)
+  // migration 016), déjà du plus récent au plus ancien (getMyCaptures)
   const seenItems = withAircraft;
 
   const pseudo = profile.username;

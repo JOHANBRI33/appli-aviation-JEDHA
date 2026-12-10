@@ -1,11 +1,11 @@
--- 015_retour_arriere.sql — annule la migration 015 (plan de secours)
+-- 016_retour_arriere.sql — annule la migration 016 (plan de secours)
 --
 -- Remet la base dans l'état d'après 014 : les tables *_old reprennent leur
 -- nom, les anciennes fonctions et vues du chatbot sont remises telles qu'en
 -- 008, 011, 013 et 014 (corps recopiés de ces fichiers), et tout ce que la
--- 015 avait créé est supprimé.
+-- 016 avait créé est supprimé.
 --
--- ATTENTION : les photos ajoutées APRÈS la 015 (table photos) sont perdues
+-- ATTENTION : les photos ajoutées APRÈS la 016 (table photos) sont perdues
 -- par ce retour arrière, ainsi que le journal app_events. À n'utiliser que
 -- juste après la bascule, si quelque chose ne va pas.
 --
@@ -14,7 +14,7 @@
 
 BEGIN;
 
--- ── 1. Supprimer ce que la 015 a créé ────────────────────────────────────────
+-- ── 1. Supprimer ce que la 016 a créé ────────────────────────────────────────
 DROP VIEW chatbot.user_photos;
 DROP VIEW chatbot.user_hangar;
 DROP VIEW public.hangar;
@@ -277,7 +277,7 @@ FROM public.captures c
 JOIN public.profiles p ON p.id = c.user_id
 JOIN public.aircraft a ON a.id = c.aircraft_id;
 
--- (chatbot.aircraft n'a pas été touchée par la 015 : elle reste telle quelle)
+-- (chatbot.aircraft n'a pas été touchée par la 016 : elle reste telle quelle)
 
 COMMENT ON VIEW chatbot.user_photos IS 'Chatbot : une ligne par photo gardée, à filtrer par user_id';
 COMMENT ON VIEW chatbot.user_hangar IS 'Chatbot : une ligne par avion du Hangar, à filtrer par user_id';

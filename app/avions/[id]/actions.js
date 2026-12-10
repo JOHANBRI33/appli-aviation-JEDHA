@@ -8,7 +8,7 @@
  *   deleteCapturePhoto  « Supprimer cette photo » (jamais la couverture)
  *
  * Tout passe par la session de l'utilisateur : la RLS de la table photos
- * (migration 015) et du bucket « captures » ne lui laisse toucher que ses
+ * (migration 016) et du bucket « captures » ne lui laisse toucher que ses
  * propres lignes et fichiers. La couverture est la photo cochée is_cover ;
  * si aucune ne l'est, la vue hangar prend la plus ancienne (cover_path).
  */

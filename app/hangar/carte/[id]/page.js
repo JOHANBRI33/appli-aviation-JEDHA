@@ -6,7 +6,7 @@
  * On y arrive en touchant une vignette « Vus en vrai » du Hangar.
  *
  * Tous les avions du Hangar ont été photographiés (vue `hangar`, migration
- * 015) : chacun a sa carte. Un avion absent du Hangar (ou inconnu) renvoie
+ * 016) : chacun a sa carte. Un avion absent du Hangar (ou inconnu) renvoie
  * la page « introuvable ».
  *
  * Le nom, les caractéristiques et la rareté viennent de la table `aircraft`.

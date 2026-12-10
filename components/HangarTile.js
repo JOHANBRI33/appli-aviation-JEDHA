@@ -5,7 +5,7 @@
  * « Écrans MVP »), utilisée dans la grille de 2 colonnes de app/hangar.
  *
  * Tous les avions du Hangar ont été photographiés (la « Collection » sans
- * photo a été retirée avec la migration 015) : fond bleu, badge et étiquette
+ * photo a été retirée avec la migration 016) : fond bleu, badge et étiquette
  * de rareté. La zone photo montre la photo de l'utilisateur (adresse signée
  * temporaire), sinon l'avion dessiné, comme dans le Figma.
  *

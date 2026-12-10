@@ -6,7 +6,7 @@
  * Liste « Vus en vrai » du Hangar et grille de vignettes (2 colonnes).
  * Seul morceau interactif de l'écran : il garde en mémoire la recherche et
  * le tri (useState). L'onglet « Collection » a disparu avec la collection
- * (migration 015) ; le nom du fichier est gardé pour ne pas multiplier
+ * (migration 016) ; le nom du fichier est gardé pour ne pas multiplier
  * les changements.
  *
  * Recherche et tri (s'il y a au moins 2 avions dans l'onglet) :
@@ -68,7 +68,7 @@ export default function HangarTabs({ seen, afterTabs = null }) {
 
   return (
     <div className="flex flex-col gap-4.5">
-      {/* Titre de la liste (il n'y a plus qu'un onglet depuis la migration 015) */}
+      {/* Titre de la liste (il n'y a plus qu'un onglet depuis la migration 016) */}
       <h2 id="hangar-titre" className="typo-title-md text-ink">Vus en vrai · {seen.length}</h2>
 
       {afterTabs}

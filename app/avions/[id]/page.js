@@ -12,7 +12,7 @@
  * lu dans la capture de l'utilisateur connecté (lib/captures.js), avec sa
  * photo (adresse signée 1 h) et le bouton « Retirer de mon Hangar ».
  * Sinon : « Déjà dans ton Hangar » si l'avion y est, ou un lien vers le
- * Scanner (plus de collection sans photo depuis la migration 015).
+ * Scanner (plus de collection sans photo depuis la migration 016).
  */
 
 import { Suspense } from 'react';
@@ -92,7 +92,7 @@ async function AircraftContent({ params, searchParams }) {
 
     let panel = null;
     if (capture) {
-      // Galerie : les photos de l'avion (table photos, migration 015)
+      // Galerie : les photos de l'avion (table photos, migration 016)
       const gallery = await getCapturePhotos(capture.id);
       const urls = await signPhotoUrls([capture.photo_path, ...(gallery ?? []).map(p => p.photo_path)]);
       const photos = gallery?.map(p => ({
@@ -124,7 +124,7 @@ async function AircraftContent({ params, searchParams }) {
 /**
  * Bas de fiche publique. Avion déjà dans le Hangar → on le dit, avec un lien
  * vers sa fiche « depuis le Hangar ». Sinon : seule une photo l'y fait entrer
- * (la collection sans photo n'existe plus depuis la migration 015), d'où le
+ * (la collection sans photo n'existe plus depuis la migration 016), d'où le
  * lien vers le Scanner (qui demande la connexion à un visiteur).
  */
 function HangarPanel({ fiche, capture }) {

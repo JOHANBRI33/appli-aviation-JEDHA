@@ -3,7 +3,7 @@
 /**
  * app/hangar/actions.js — Server Action du Hangar : « Retirer de mon Hangar »
  *
- * Supprime les photos d'un avion (lignes de la table photos, migration 015)
+ * Supprime les photos d'un avion (lignes de la table photos, migration 016)
  * PUIS leurs fichiers, avec la session de l'utilisateur : la RLS n'autorise
  * que ses propres lignes et fichiers.
  *
@@ -12,7 +12,7 @@
  * l'ordre inverse, il resterait un avion dans le Hangar dont la photo
  * ne s'affiche plus.
  *
- * (« Ajouter à ma collection » a disparu avec la collection, migration 015.)
+ * (« Ajouter à ma collection » a disparu avec la collection, migration 016.)
  */
 
 import { redirect } from 'next/navigation'
