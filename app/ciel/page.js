@@ -3,7 +3,8 @@
  *
  * Réservé aux utilisateurs connectés (la route /api/ciel l'exige aussi :
  * quota d'adsb.lol). Tout le reste se passe dans le navigateur
- * (CielClient.js) : position, carte, rafraîchissement.
+ * (CielClient.js) : position, carte, rafraîchissement. Les musées d'aviation
+ * (lib/musees.js) sont lus ici et montrés sur la même carte.
  */
 
 import { Suspense } from 'react';
@@ -11,6 +12,7 @@ import { connection } from 'next/server';
 import SkyBackground from '@/components/SkyBackground';
 import BackButton from '@/components/BackButton';
 import { requireUser } from '@/lib/auth';
+import { getMuseums } from '@/lib/musees';
 import CielClient from './CielClient';
 
 export const metadata = {
@@ -40,5 +42,7 @@ async function CielGate() {
   // Lecture de la session (cookies) : calculée à chaque visite
   await connection();
   await requireUser('/ciel');
-  return <CielClient />;
+  // Musées d'aviation : épingles en plus des avions (bouton « Musées »)
+  const museums = await getMuseums();
+  return <CielClient museums={museums} />;
 }
