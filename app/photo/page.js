@@ -3,9 +3,11 @@
  *
  * Écran « Scanner » : l'utilisateur prend un avion en photo et voit le résultat.
  *
- * Ouvert à tous : un visiteur sans compte peut photographier un avion, le
- * faire reconnaître et voir sa fiche. /api/identifier limite le nombre
- * d'analyses (lib/quota.js).
+ * Connexion obligatoire (décision d'équipe du 10/12/2026) : un visiteur est
+ * renvoyé vers /connexion, puis revient ici. /api/identifier refuse aussi
+ * une analyse sans compte et limite le nombre d'analyses (lib/quota.js).
+ * Le parcours « visiteur » ci-dessous (reprise.js) ne sert plus qu'au retour
+ * après une session expirée.
  *
  * Après la reconnaissance :
  *   - compte : « Ajouter à mon Hangar » enregistre la capture depuis le
@@ -19,7 +21,7 @@ import { Suspense } from 'react';
 import { redirect } from 'next/navigation';
 import { cacheLife } from 'next/cache';
 import { createClient } from '@supabase/supabase-js';
-import { chooseUsernameUrl, getCurrentUser, getMyProfile } from '@/lib/auth';
+import { chooseUsernameUrl, getMyProfile, requireUser } from '@/lib/auth';
 import PhotoClient from './PhotoClient';
 
 /**
@@ -59,11 +61,13 @@ export default function PhotoPage({ searchParams }) {
 }
 
 async function PhotoGate({ searchParams }) {
-  const user = await getCurrentUser();
   // ?reprise=1 : retour de /inscription ou /connexion avec un résultat gardé
   // (voir app/photo/reprise.js)
   const { reprise } = await searchParams;
   const resume = reprise === '1';
+
+  // Connexion obligatoire pour photographier (en plus du proxy)
+  const user = await requireUser(resume ? '/photo?reprise=1' : '/photo');
 
   // Compte sans profil : rien ne pourrait entrer dans le Hangar
   // (captures.user_id → profiles.id). On fait d'abord choisir un pseudo,
