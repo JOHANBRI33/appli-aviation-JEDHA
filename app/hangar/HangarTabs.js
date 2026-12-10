@@ -155,7 +155,6 @@ export default function HangarTabs({ seen, afterTabs = null }) {
                   <HangarTile
                     aircraft={aircraft}
                     photoUrl={photoUrl}
-                    mode="seen"
                     href={`/hangar/carte/${aircraft.id}`}
                   />
                 </li>

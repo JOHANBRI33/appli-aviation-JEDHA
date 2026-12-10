@@ -27,6 +27,7 @@
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { cacheLife } from 'next/cache';
+import { connection } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import SkyBackground from '@/components/SkyBackground';
 import BackButton from '@/components/BackButton';
@@ -81,6 +82,10 @@ export default function HangarPage() {
 }
 
 async function HangarContent() {
+  // Calculé à chaque visite, jamais préparé à l'avance : la session (cookies)
+  // et l'heure lue par Supabase changent d'une visite à l'autre (comme /classement)
+  await connection();
+
   // Page réservée aux utilisateurs connectés (le proxy redirige déjà, mais
   // chaque page vérifie elle-même la session : lib/auth.js)
   // Compte sans profil → « Choisis ton pseudo » (lib/auth.js)

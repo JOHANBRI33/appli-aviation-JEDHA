@@ -16,6 +16,7 @@
  */
 
 import { Suspense } from 'react';
+import { connection } from 'next/server';
 import { notFound } from 'next/navigation';
 import { cacheLife } from 'next/cache';
 import { createClient } from '@supabase/supabase-js';
@@ -74,6 +75,9 @@ export default function AircraftPage({ params, searchParams }) {
 }
 
 async function AircraftContent({ params, searchParams }) {
+  // Calculé à chaque visite (lecture de la session et des cookies)
+  await connection();
+
   const { id } = await params;
   const { depuis } = await searchParams;
   const fiche = await getAircraft(id);

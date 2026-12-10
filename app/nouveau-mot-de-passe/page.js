@@ -9,6 +9,7 @@
  */
 
 import { Suspense } from 'react'
+import { connection } from 'next/server'
 import { redirect } from 'next/navigation'
 import SkyBackground from '@/components/SkyBackground'
 import { getCurrentUser } from '@/lib/auth'
@@ -34,6 +35,9 @@ export default function NouveauMotDePassePage() {
 }
 
 async function NouveauMotDePasseContent() {
+  // Calculé à chaque visite (lecture de la session et des cookies)
+  await connection()
+
   const user = await getCurrentUser()
   if (!user) redirect('/connexion?erreur=lien-mot-de-passe')
   return <NouveauMotDePasseForm email={user.email} />
