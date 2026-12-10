@@ -126,7 +126,8 @@ CREATE POLICY "photos supprimables par leur propriétaire"
 -- security_invoker : la vue lit avec les droits de la personne connectée,
 -- donc la RLS de photos s'applique (chacun ne voit que SON Hangar).
 --
--- Points : même règle que get_leaderboard (011) et lib/points.js. L'avion
+-- Points : même règle que lib/points.js et la vue chatbot.user_hangar (bloc 7b),
+-- à changer aux trois endroits ensemble ; get_leaderboard additionne cette vue. L'avion
 -- rapporte ses points s'il faisait partie des candidats de Gemini ; une
 -- liste absente (photos d'avant la 011) rapporte aussi ses points.
 CREATE VIEW public.hangar
@@ -494,22 +495,41 @@ FROM public.photos ph
 JOIN public.profiles pr ON pr.id = ph.user_id
 JOIN public.aircraft a  ON a.id = ph.aircraft_id;
 
+-- user_hangar calcule le Hangar directement à partir de photos, SANS passer
+-- par la vue public.hangar : celle-ci est en security_invoker (droits de la
+-- personne qui demande), elle vérifierait donc les droits de n8n_reader sur
+-- photos et refuserait (« permission denied for table photos », vu au test
+-- du 10/12/2026). Les vues du schéma chatbot lisent avec les droits de leur
+-- propriétaire, comme user_photos.
+-- Points : MÊME RÈGLE que la vue public.hangar et lib/points.js (à changer
+-- aux trois endroits ensemble).
 CREATE VIEW chatbot.user_hangar AS
 SELECT
-  h.user_id,
+  p.user_id,
   pr.username,
-  h.first_seen_at,
-  h.place,
-  a.id          AS aircraft_id,
-  a.name        AS aircraft_name,
+  min(p.created_at) AS first_seen_at,
+  (array_agg(p.place ORDER BY p.created_at) FILTER (WHERE p.place IS NOT NULL))[1]
+                    AS place,
+  a.id              AS aircraft_id,
+  a.name            AS aircraft_name,
   a.manufacturer,
   a.category,
-  h.rarity,
-  h.photo_count,
-  h.points
-FROM public.hangar h
-JOIN public.profiles pr ON pr.id = h.user_id
-JOIN public.aircraft a  ON a.id = h.aircraft_id;
+  a.rarity,
+  count(*)          AS photo_count,
+  CASE
+    WHEN NOT bool_or(p.proposed_aircraft_ids IS NULL
+                     OR p.aircraft_id = ANY (p.proposed_aircraft_ids)) THEN 0
+    WHEN a.rarity = 1 THEN 10
+    WHEN a.rarity = 2 THEN 25
+    WHEN a.rarity = 3 THEN 50
+    WHEN a.rarity = 4 THEN 100
+    WHEN a.rarity = 5 THEN 200
+    ELSE 0
+  END               AS points
+FROM public.photos p
+JOIN public.profiles pr ON pr.id = p.user_id
+JOIN public.aircraft a  ON a.id = p.aircraft_id
+GROUP BY p.user_id, pr.username, a.id, a.name, a.manufacturer, a.category, a.rarity;
 
 COMMENT ON VIEW chatbot.user_photos IS 'Chatbot : une ligne par photo gardée, à filtrer par user_id';
 COMMENT ON VIEW chatbot.user_hangar IS 'Chatbot : une ligne par avion du Hangar, à filtrer par user_id';
