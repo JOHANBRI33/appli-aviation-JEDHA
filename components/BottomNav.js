@@ -70,7 +70,7 @@ export default function BottomNav() {
             Caché sur l'accueil, qui a déjà son gros bouton Scanner (ScanHero). */}
         {pathname !== '/' && (
         <Link
-          href="/photo"
+          href="/photo?camera=1"
           aria-label="Scanner un avion"
           className="flex h-14 w-14 items-center justify-center rounded-full bg-brand-blue
                      text-on-brand shadow-scan active:bg-brand-blue-strong btn-3d scan-halo"
