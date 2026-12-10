@@ -12,13 +12,18 @@
  * 3. « Mis à jour il y a X s » : âge des données d'adsb.lol (champ now).
  * 4. Erreur (adsb.lol en panne, quota, réseau) : message clair ; la carte
  *    garde les derniers avions connus, jamais d'écran blanc.
+ * 5. Musées d'aviation (prop museums, lib/musees.js) : épingles sur la même
+ *    carte, avec leur distance ; deux boutons « Avions » et « Musées »
+ *    affichent ou cachent chaque calque. La distance est calculée ici, la
+ *    position ne part pas sur nos serveurs pour ça.
  */
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import RarityTag from '@/components/RarityTag';
-import { CircleAlertIcon, MapPinIcon, PlaneIcon } from '@/components/icons';
+import { CircleAlertIcon, ExternalLinkIcon, LandmarkIcon, MapPinIcon, NavigationIcon, PlaneIcon } from '@/components/icons';
+import { distanceKm, formatKm } from '@/lib/distance';
 import { loginUrl } from '@/lib/redirection';
 
 // Leaflet a besoin de window : carte chargée dans le navigateur seulement
@@ -37,7 +42,7 @@ const PRIMARY_BUTTON =
   'typo-label flex h-13.5 w-full items-center justify-center gap-2 rounded-md bg-brand-blue px-5 text-on-brand active:bg-brand-blue-strong btn-3d btn-shine';
 const TEXT_BUTTON = 'flex min-h-11 items-center justify-center text-sm font-semibold text-brand-blue';
 
-export default function CielClient() {
+export default function CielClient({ museums = [] }) {
   // 'asking' | 'denied' | 'unavailable' | 'ok'
   const [geoStatus, setGeoStatus] = useState('asking');
   const [position, setPosition] = useState(null); // { lat, lon, merignac }
@@ -46,6 +51,9 @@ export default function CielClient() {
   const [selectedHex, setSelectedHex] = useState(null);
   const [retryKey, setRetryKey] = useState(0);    // « Réessayer »
   const [tick, setTick] = useState(() => Date.now());
+  const [showPlanes, setShowPlanes] = useState(true);
+  const [showMuseums, setShowMuseums] = useState(true);
+  const [selectedMuseumId, setSelectedMuseumId] = useState(null);
   const lastLoadRef = useRef(0);
 
   // ── 1. Position, demandée à l'ouverture ────────────────────────────────────
@@ -134,13 +142,30 @@ export default function CielClient() {
     return () => clearInterval(timer);
   }, [flights]);
 
+  // Musées avec leur distance (useMemo : la carte ne les redessine pas à chaque seconde)
+  const museumsWithDistance = useMemo(
+    () => (position ? museums.map(museum => ({ ...museum, distanceKm: distanceKm(position, museum) })) : []),
+    [museums, position],
+  );
+
+  // Un seul élément sélectionné à la fois : un avion ou un musée
+  function selectPlane(hex) {
+    setSelectedHex(hex);
+    setSelectedMuseumId(null);
+  }
+  function selectMuseum(id) {
+    setSelectedMuseumId(id);
+    setSelectedHex(null);
+  }
+
   // ── Affichage ──────────────────────────────────────────────────────────────
   if (!position) {
     return <LocationStep status={geoStatus} onRetry={locate} onMerignac={centerOnMerignac} />;
   }
 
   const aircraft = flights?.aircraft ?? [];
-  const selected = aircraft.find(plane => plane.hex === selectedHex) ?? null;
+  const selected = showPlanes ? aircraft.find(plane => plane.hex === selectedHex) ?? null : null;
+  const selectedMuseum = showMuseums ? museumsWithDistance.find(museum => museum.id === selectedMuseumId) ?? null : null;
 
   return (
     <div className="flex flex-col gap-3">
@@ -159,6 +184,14 @@ export default function CielClient() {
         </p>
       )}
 
+      {/* Calques de la carte : avions en vol, musées d'aviation */}
+      {museums.length > 0 && (
+        <div role="group" aria-label="Afficher sur la carte" className="flex gap-2">
+          <LayerToggle active={showPlanes} onClick={() => setShowPlanes(on => !on)} icon={PlaneIcon} label="Avions" />
+          <LayerToggle active={showMuseums} onClick={() => setShowMuseums(on => !on)} icon={LandmarkIcon} label="Musées" />
+        </div>
+      )}
+
       <StatusLine flights={flights} count={aircraft.length} tick={tick} />
 
       {error && (
@@ -173,12 +206,18 @@ export default function CielClient() {
             radiusKm={flights?.radiusKm ?? 50}
             aircraft={aircraft}
             selectedHex={selectedHex}
-            onSelect={setSelectedHex}
+            onSelect={selectPlane}
             label={typeLabel}
+            showPlanes={showPlanes}
+            museums={showMuseums ? museumsWithDistance : []}
+            selectedMuseumId={selectedMuseumId}
+            onSelectMuseum={selectMuseum}
           />
         </div>
 
-        <AircraftPanel plane={selected} onClose={() => setSelectedHex(null)} />
+        {selectedMuseum
+          ? <MuseumPanel museum={selectedMuseum} onClose={() => setSelectedMuseumId(null)} />
+          : <AircraftPanel plane={selected} onClose={() => setSelectedHex(null)} />}
       </div>
     </div>
   );
@@ -361,6 +400,68 @@ function AircraftPanel({ plane, onClose }) {
       ) : (
         <p className="typo-body-sm text-ink-muted">Ce type n’est pas encore relié à notre catalogue.</p>
       )}
+    </section>
+  );
+}
+
+// ─── Calques et musée sélectionné ────────────────────────────────────────────
+
+/** Bouton « Avions » / « Musées » : affiche ou cache un calque de la carte. */
+function LayerToggle({ active, onClick, icon: Icon, label }) {
+  return (
+    <button type="button" aria-pressed={active} onClick={onClick} className="flex min-h-11 items-center">
+      <span className={`gloss flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-sm leading-4.5
+                        ${active ? 'border-brand-blue bg-brand-blue font-semibold text-on-brand' : 'border-line bg-surface-raised font-medium text-ink'}`}>
+        <Icon className="h-4 w-4" />
+        {label}
+      </span>
+    </button>
+  );
+}
+
+/** Encadré d'un musée touché sur la carte : nom, distance, itinéraire, site. */
+function MuseumPanel({ museum, onClose }) {
+  const place = [museum.city, museum.department && `(${museum.department})`].filter(Boolean).join(' ');
+  const link = museum.url ?? museum.wikipedia_url;
+  const chip = 'gloss flex min-h-11 items-center gap-1.5 rounded-full border border-line bg-surface-raised px-3.5 text-[13px] font-semibold text-brand-blue';
+
+  return (
+    <section aria-live="polite" className="flex flex-col gap-3 rounded-lg border border-line bg-surface-raised p-4">
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 gap-3">
+          {museum.image_url ? (
+            // eslint-disable-next-line @next/next/no-img-element -- photo Wikimedia Commons (crédit dans l'onglet Musées)
+            <img src={museum.image_url} alt="" className="h-16 w-16 shrink-0 rounded-sm object-cover" />
+          ) : (
+            <span aria-hidden="true" className="flex h-16 w-16 shrink-0 items-center justify-center rounded-sm bg-brand-blue-soft text-brand-blue">
+              <LandmarkIcon className="h-7 w-7" />
+            </span>
+          )}
+          <div className="flex min-w-0 flex-col gap-1">
+            <p className="typo-data text-ink-muted">Musée · à {formatKm(museum.distanceKm)}</p>
+            <h2 className="typo-title-md text-ink">{museum.name}</h2>
+            {place && <p className="typo-body-sm text-ink-muted">{place}</p>}
+          </div>
+        </div>
+        <button type="button" onClick={onClose} className="-mr-2 -mt-1 min-h-11 px-2 text-sm font-semibold text-brand-blue">
+          Fermer
+        </button>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <a href={`https://www.google.com/maps/dir/?api=1&destination=${museum.lat},${museum.lon}`} target="_blank" rel="noopener noreferrer" className={chip}>
+          <NavigationIcon className="h-3.5 w-3.5" />
+          Itinéraire
+          <span className="sr-only"> vers {museum.name} (nouvel onglet)</span>
+        </a>
+        {link && (
+          <a href={link} target="_blank" rel="noopener noreferrer" className={chip}>
+            {museum.url ? 'Site officiel' : 'Wikipédia'}
+            <ExternalLinkIcon className="h-3.5 w-3.5" />
+            <span className="sr-only"> : {museum.name} (nouvel onglet)</span>
+          </a>
+        )}
+        <Link href="/calendrier?onglet=musees" className={chip}>Tous les musées</Link>
+      </div>
     </section>
   );
 }
