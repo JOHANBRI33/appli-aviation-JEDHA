@@ -24,7 +24,7 @@ import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import { finishIntro } from '@/app/bienvenue/actions';
 import { SLOGAN } from '@/lib/intro';
-import { PhoneFrame, ScanScreen, ResultScreen, HangarScreen, PassionScreen } from '@/components/IntroScreens';
+import { PhoneFrame, PhotoCredit, ScanScreen, ResultScreen, HangarScreen, PassionScreen } from '@/components/IntroScreens';
 
 // Durée d'une étape quand elles défilent seules (les écrans s'animent en 3 s environ)
 const STEP_MS = 5500;
@@ -34,16 +34,19 @@ const STEPS = [
     title: 'Photographie un avion',
     text: 'Au meeting, au bord des pistes ou quand il passe au-dessus de toi. Une photo de ta galerie marche aussi.',
     Screen: ScanScreen,
+    photo: true,
   },
   {
     title: 'L’IA le reconnaît',
     text: 'En quelques secondes : son nom, son histoire et ses caractéristiques. Si elle hésite, elle te le dit.',
     Screen: ResultScreen,
+    photo: true,
   },
   {
     title: 'Collectionne-le',
     text: 'Chaque avion vu en vrai rejoint ton Hangar et te rapporte des points. Plus il est rare, plus il vaut cher : de Bronze à Légendaire.',
     Screen: HangarScreen,
+    photo: true,
   },
   {
     title: 'Vis ta passion',
@@ -131,12 +134,12 @@ export default function WelcomeIntro() {
         onWheel={stopAutoplay}
         className="-mx-6 flex snap-x snap-mandatory overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
-        {STEPS.map(({ title, text, Screen }, i) => (
+        {STEPS.map(({ title, text, Screen, photo }, i) => (
           <section
             key={title}
             aria-label={`Étape ${i + 1} sur ${STEPS.length}`}
             aria-hidden={i !== index}
-            className="flex w-full shrink-0 snap-center flex-col items-center gap-4 px-6 text-center"
+            className="flex w-full shrink-0 snap-center flex-col items-center gap-2 px-6 text-center"
           >
             {/* Doigt appuyé sur le téléphone : pause */}
             <div
@@ -149,7 +152,9 @@ export default function WelcomeIntro() {
                 <Screen key={i === index ? `actif-${index}` : 'repos'} playing={i === index} />
               </PhoneFrame>
             </div>
-            <div className="flex flex-col gap-1.5">
+            {/* Crédit de la vraie photo d'avion montrée dans le téléphone */}
+            {photo && <PhotoCredit />}
+            <div className="flex flex-col gap-1.5 pt-1">
               <p className="typo-data text-brand-blue">Étape {i + 1}</p>
               <h2 className="typo-title-lg text-ink">{title}</h2>
               <p className="typo-body text-ink-muted">{text}</p>

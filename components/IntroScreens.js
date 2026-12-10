@@ -4,13 +4,13 @@
  * Petites « vues écran » animées de la présentation (WelcomeIntro) : un
  * téléphone dessiné qui montre, pour chaque étape, un écran simplifié de
  * l'appli qui s'anime comme une courte vidéo (5 s environ) :
- *   1. ScanScreen   : le viseur, un avion passe, déclic et flash ;
+ *   1. ScanScreen   : la photo d'un Rafale dans le viseur, déclic et flash ;
  *   2. ResultScreen : le radar tourne, puis la fiche reconnue apparaît ;
- *   3. HangarScreen : le Hangar, une nouvelle vignette arrive avec « +50 » ;
+ *   3. HangarScreen : le Hangar, la photo arrive en vignette avec « +100 » ;
  *   4. PassionScreen : le podium monte, puis le prochain meeting.
  *
- * Ce sont des dessins (HTML et SVG aux couleurs de la charte), pas des
- * captures : ils restent nets et ne contiennent aucune donnée réelle.
+ * Les écrans sont dessinés (HTML et SVG aux couleurs de la charte), avec une
+ * vraie photo d'avion (DEMO_PHOTO, Wikimedia Commons, crédit sous le téléphone).
  *
  * Prop playing : l'animation ne joue que sur l'étape affichée. Sans elle, ou
  * si l'utilisateur a demandé moins d'animations (motion-safe:), l'écran
@@ -19,6 +19,42 @@
  */
 
 import RarityTag from '@/components/RarityTag';
+
+/*
+ * Vraie photo d'avion de la démo : la même que la fiche du Rafale dans le
+ * catalogue (Wikimedia Commons, seule source de photos autorisée). Son auteur
+ * et sa licence sont affichés sous le téléphone (PhotoCredit). Le Rafale est
+ * Platine dans le catalogue (rareté 4 : 100 points).
+ */
+export const DEMO_PHOTO = {
+  src: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/6/64/Rafale_-_RIAT_2009_%283751416421%29.jpg/1280px-Rafale_-_RIAT_2009_%283751416421%29.jpg',
+  author: 'Tim Felce (Airwolfhound)',
+  license: 'CC BY-SA 2.0',
+  licenseUrl: 'https://creativecommons.org/licenses/by-sa/2.0',
+  sourceUrl: 'https://commons.wikimedia.org/wiki/File:Rafale_-_RIAT_2009_(3751416421).jpg',
+};
+const DEMO_RARITY = 4;
+const DEMO_POINTS = 100;
+
+/** La photo de la démo, qui remplit son cadre. */
+function DemoPhoto({ className = '' }) {
+  return (
+    // eslint-disable-next-line @next/next/no-img-element -- miniature Commons, comme les fiches
+    <img src={DEMO_PHOTO.src} alt="" className={`h-full w-full object-cover ${className}`} />
+  );
+}
+
+/** Crédit de la photo (obligatoire sous chaque photo Commons). */
+export function PhotoCredit() {
+  return (
+    <p className="typo-credit text-ink-muted">
+      Photo :{' '}
+      <a href={DEMO_PHOTO.sourceUrl} target="_blank" rel="noopener noreferrer" className="underline">{DEMO_PHOTO.author}</a>,{' '}
+      <a href={DEMO_PHOTO.licenseUrl} target="_blank" rel="noopener noreferrer" className="underline">{DEMO_PHOTO.license}</a>
+      , Wikimedia Commons
+    </p>
+  );
+}
 
 /** Classe d'animation seulement quand l'étape joue (et motion-safe). */
 function anim(playing, className) {
@@ -54,25 +90,27 @@ export function PhoneFrame({ children, paused }) {
   );
 }
 
-/** 1. Le Scanner : viseur, avion qui passe, déclic. */
+/** 1. Le Scanner : la vraie photo dans le viseur (on cadre l'avion), puis déclic et flash. */
 export function ScanScreen({ playing }) {
   return (
-    <div className="flex h-full flex-col bg-[linear-gradient(to_bottom,var(--color-brand-blue-soft),var(--color-surface))]">
-      <p className="pt-5 text-center font-display text-xs font-bold text-ink uppercase">Scanner</p>
+    <div className="relative flex h-full flex-col">
+      {/* Ce que voit l'appareil photo : on se rapproche de l'avion en le cadrant */}
+      <div className="absolute inset-0 overflow-hidden">
+        <DemoPhoto className={`scale-110 ${anim(playing, 'motion-safe:animate-intro-frame')}`} />
+      </div>
+      <p className="relative pt-5 text-center font-display text-xs font-bold text-on-brand uppercase [text-shadow:0_1px_3px_rgb(0_0_0/0.6)]">
+        Scanner
+      </p>
       <div className="relative mx-3 mt-2 flex-1">
         {/* Coins du viseur */}
-        <span className="absolute top-0 left-0 h-5 w-5 rounded-tl-md border-t-[3px] border-l-[3px] border-brand-blue" />
-        <span className="absolute top-0 right-0 h-5 w-5 rounded-tr-md border-t-[3px] border-r-[3px] border-brand-blue" />
-        <span className="absolute bottom-0 left-0 h-5 w-5 rounded-bl-md border-b-[3px] border-l-[3px] border-brand-blue" />
-        <span className="absolute right-0 bottom-0 h-5 w-5 rounded-br-md border-r-[3px] border-b-[3px] border-brand-blue" />
-        {/* L'avion traverse le viseur (au centre à la fin) */}
-        <div className={`absolute top-[38%] left-[18%] w-[64%] text-brand-navy ${anim(playing, 'motion-safe:animate-intro-plane')}`}>
-          <JetShape className="w-full" />
-        </div>
+        <span className="absolute top-0 left-0 h-5 w-5 rounded-tl-md border-t-[3px] border-l-[3px] border-surface-raised" />
+        <span className="absolute top-0 right-0 h-5 w-5 rounded-tr-md border-t-[3px] border-r-[3px] border-surface-raised" />
+        <span className="absolute bottom-0 left-0 h-5 w-5 rounded-bl-md border-b-[3px] border-l-[3px] border-surface-raised" />
+        <span className="absolute right-0 bottom-0 h-5 w-5 rounded-br-md border-r-[3px] border-b-[3px] border-surface-raised" />
       </div>
       {/* Déclencheur */}
-      <div className="flex justify-center py-3">
-        <span className={`h-11 w-11 rounded-full border-4 border-brand-blue-soft bg-brand-blue ${anim(playing, 'motion-safe:animate-intro-press')}`} />
+      <div className="relative flex justify-center py-3">
+        <span className={`h-11 w-11 rounded-full border-4 border-surface-raised bg-brand-blue ${anim(playing, 'motion-safe:animate-intro-press')}`} />
       </div>
       {/* Flash au moment de la photo */}
       <span className={`pointer-events-none absolute inset-0 bg-surface-raised opacity-0 ${anim(playing, 'motion-safe:animate-intro-flash')}`} />
@@ -85,8 +123,8 @@ export function ResultScreen({ playing }) {
   return (
     <div className="flex h-full flex-col bg-surface">
       {/* La photo envoyée */}
-      <div className="relative h-[34%] pt-4 bg-[linear-gradient(to_bottom,var(--color-brand-blue-soft),var(--color-surface-raised))]">
-        <JetShape className="absolute top-[60%] left-1/2 w-[50%] -translate-1/2 text-brand-navy" />
+      <div className="h-[36%] overflow-hidden">
+        <DemoPhoto />
       </div>
       <div className="relative flex flex-1 flex-col items-center px-3 pt-3">
         {/* Radar qui tourne pendant l'analyse, puis disparaît */}
@@ -100,7 +138,7 @@ export function ResultScreen({ playing }) {
              style={playing ? { animationDelay: '2.3s' } : undefined}>
           <span className="text-[8px] leading-tight font-semibold tracking-wide text-success uppercase">Reconnu à 92 %</span>
           <span className="font-display text-base leading-tight font-bold text-ink">Dassault Rafale</span>
-          <span className="-my-1 origin-left scale-[0.75]"><RarityTag rarity={3} /></span>
+          <span className="-my-1 origin-left scale-[0.75]"><RarityTag rarity={DEMO_RARITY} /></span>
         </div>
       </div>
     </div>
@@ -113,7 +151,7 @@ export function HangarScreen({ playing }) {
     <div className="flex h-full flex-col gap-2 bg-surface px-3 pt-5">
       <div className="flex items-baseline justify-between">
         <span className="font-display text-xs font-bold whitespace-nowrap text-ink uppercase">Mon Hangar</span>
-        <span className="font-mono text-[9px] font-bold whitespace-nowrap text-reward-text">175 pts</span>
+        <span className="font-mono text-[9px] font-bold whitespace-nowrap text-reward-text">225 pts</span>
       </div>
       <div className="grid grid-cols-2 gap-2">
         {[0, 1, 2].map(i => (
@@ -123,11 +161,11 @@ export function HangarScreen({ playing }) {
         ))}
         {/* La nouvelle prise */}
         <span
-          className={`relative flex aspect-[4/3] items-center justify-center rounded-sm border-2 border-reward bg-reward-soft text-brand-navy
+          className={`relative flex aspect-[4/3] rounded-sm border-2 border-reward bg-reward-soft
                       ${anim(playing, 'motion-safe:animate-intro-pop')}`}
           style={playing ? { animationDelay: '0.9s' } : undefined}
         >
-          <JetShape className="w-[70%]" />
+          <span className="block h-full w-full overflow-hidden rounded-[10px]"><DemoPhoto /></span>
           <span className="absolute -top-1.5 -right-1.5 rounded-full bg-reward px-1.5 py-0.5 text-[8px] font-bold text-on-brand">NOUVEAU</span>
         </span>
       </div>
@@ -136,7 +174,7 @@ export function HangarScreen({ playing }) {
         className={`self-center font-display text-3xl font-bold text-reward ${anim(playing, 'motion-safe:animate-intro-rise')}`}
         style={playing ? { animationDelay: '1.6s' } : undefined}
       >
-        +50
+        +{DEMO_POINTS}
       </span>
     </div>
   );
