@@ -8,10 +8,9 @@
 //   3. le très gros bouton rond Scanner (components/ScanHero.js), seule action
 //      principale de l'écran, et « Importer une photo » ; une flèche invite à
 //      faire défiler
-//   plus bas :
-//   4. le menu : Classement et Ciel (le reste est dans la barre du bas)
-//   5. le prochain meeting et son compte à rebours (lib/evenements.js)
-//   6. « Derniers ajouts » : les 4 derniers avions vus en vrai
+//   plus bas (Classement et Ciel sont dans la barre du bas depuis le 10/12/2026) :
+//   4. le prochain meeting et son compte à rebours (lib/evenements.js)
+//   5. « Derniers ajouts » : les 4 derniers avions vus en vrai
 // La barre de navigation du bas est ajoutée par app/layout.js.
 //
 // Première visite (compte ou visiteur) : la présentation « Comment ça marche »
@@ -39,7 +38,7 @@ import ScanHero from '@/components/ScanHero';
 import { getUpcomingEvents } from '@/lib/evenements';
 import LegalFooter from '@/components/LegalFooter';
 import {
-  SearchIcon, CalendarIcon, ChevronRightIcon, TrophyIcon, RadarIcon,
+  SearchIcon, CalendarIcon, ChevronRightIcon,
   CircleUserIcon, InfoIcon,
   ChevronDownIcon,
 } from '@/components/icons';
@@ -266,16 +265,8 @@ function HomeView({ pseudo = null, avatar = null, photoUrl = null, points = null
           <ScanHero text="Appuie pour scanner un avion" />
         </div>
 
-        <ScrollHint />
+        <ScrollHint text="Plus bas : prochain meeting, derniers avions" />
       </section>
-
-      {/* Menu : seulement les écrans absents de la barre du bas (Hangar, Recherche
-          et Calendrier y sont déjà ; le Hangar s'ouvre aussi par les points,
-          le Calendrier par la carte « Prochain meeting ») */}
-      <nav aria-label="Accès rapides" className="grid grid-cols-2 gap-3">
-        <MenuIcon href="/classement" Icon={TrophyIcon} label="Classement" text="Ton rang" tone="reward" />
-        <MenuIcon href="/ciel"       Icon={RadarIcon}  label="Le ciel" text="Avions autour de toi" />
-      </nav>
 
       {nextEvent && <NextMeetingCard event={nextEvent} />}
 
@@ -300,35 +291,12 @@ function StatChip({ href, value, reward = false }) {
 }
 
 /** Petite flèche en bas du premier écran : il y a la suite plus bas. */
-function ScrollHint() {
+function ScrollHint({ text }) {
   return (
     <p aria-hidden="true" className="flex flex-col items-center text-xs font-semibold text-ink-muted lg:hidden">
-      Plus bas : classement, meetings, derniers avions
+      {text}
       <ChevronDownIcon className="h-5 w-5 motion-safe:animate-bounce" />
     </p>
-  );
-}
-
-const MENU_TONES = {
-  reward: 'bg-reward-soft text-reward-text border-line',
-  blue: 'bg-surface-raised text-brand-blue border-line',
-};
-
-/** Une entrée du menu : icône dans un carré arrondi, le nom et une ligne d'explication à côté. */
-function MenuIcon({ href, Icon, label, text, tone = 'blue' }) {
-  return (
-    <Link
-      href={href}
-      className="flex items-center gap-3 rounded-lg border border-line bg-surface-raised p-3 btn-3d-light btn-fill"
-    >
-      <span className={`gloss flex h-12 w-12 shrink-0 items-center justify-center rounded-[16px] border ${MENU_TONES[tone]}`}>
-        <Icon className="h-6 w-6" />
-      </span>
-      <span className="flex min-w-0 flex-col">
-        <span className="font-bold text-ink">{label}</span>
-        <span className="truncate text-[12px] text-ink-muted">{text}</span>
-      </span>
-    </Link>
   );
 }
 
@@ -373,7 +341,7 @@ function VisitorHome() {
           <ScanHero label="Identifier" text="Appuie et prends l’avion en photo" />
         </div>
 
-        <ScrollHint />
+        <ScrollHint text="Plus bas : créer un compte, recherche, calendrier" />
       </section>
 
       <p className="typo-body pt-2 text-ink-muted">
