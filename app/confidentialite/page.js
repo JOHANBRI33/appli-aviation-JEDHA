@@ -55,7 +55,9 @@ export default function ConfidentialitePage() {
         <p>
           <strong>La limite d&apos;analyses</strong> : pour éviter les abus, chaque analyse de photo est comptée
           avec une empreinte chiffrée de ton adresse IP (ou de ton compte) et l&apos;heure. Ton adresse IP
-          n&apos;est jamais gardée en clair, et l&apos;empreinte est effacée au bout de 24 heures.
+          n&apos;est jamais gardée en clair, et l&apos;empreinte est effacée au bout de 24 heures. Il ne reste
+          alors que l&apos;heure de l&apos;analyse, sans rien qui permette de savoir qui l&apos;a faite : elle sert
+          à compter les analyses de l&apos;appli et elle est effacée au bout de 13 mois.
         </p>
       </LegalSection>
 
@@ -105,6 +107,7 @@ export default function ConfidentialitePage() {
         <ul>
           <li>Compte, Hangar et photos : tant que ton compte existe.</li>
           <li>Empreinte de la limite d&apos;analyses : 24 heures.</li>
+          <li>Heure d&apos;une analyse, sans empreinte : 13 mois.</li>
           <li>Position : jamais enregistrée.</li>
         </ul>
         <p>
@@ -118,7 +121,8 @@ export default function ConfidentialitePage() {
           <li>Vercel (hébergement du site, États-Unis) ;</li>
           <li>Supabase (comptes, Hangar et photos) ;</li>
           <li>Google (analyse des photos par Gemini) ;</li>
-          <li>adsb.lol (avions en vol, reçoit seulement une position arrondie à 5 km).</li>
+          <li>adsb.lol (avions en vol, reçoit seulement une position arrondie à 5 km) ;</li>
+          <li>Hostinger (boîte mail {LEGAL.contactEmail} : reçoit les messages que tu nous écris, Union européenne).</li>
         </ul>
         <p>
           Certains sont installés hors de l&apos;Union européenne. Les transferts se font dans le cadre prévu
