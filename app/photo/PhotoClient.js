@@ -338,7 +338,11 @@ export default function PhotoClient({ resume = false, loggedIn = false, catalogu
 
   // Appareil photo intégré en rafale (CameraBurst) : null fermé, 'new' pour
   // une nouvelle série, 'append' pour compléter la série en cours
-  const [cameraMode, setCameraMode] = useState(null);
+  // Gros bouton Scanner de l'accueil (/photo?camera=1) : l'appareil photo
+  // intégré est ouvert dès le départ, sans passer par le choix appareil /
+  // galerie (façon Shazam). S'il ne s'ouvre pas, CameraBurst propose
+  // l'appareil photo du téléphone. En le fermant, on retrouve ce choix.
+  const [cameraMode, setCameraMode] = useState(openCamera && !resume ? 'new' : null);
 
   // Deux champs fichier : l'un ouvre l'appareil photo du téléphone (secours
   // si l'appareil photo intégré ne s'ouvre pas), l'autre la galerie
@@ -361,14 +365,6 @@ export default function PhotoClient({ resume = false, loggedIn = false, catalogu
     seriesRef.current = series;
     sentKeyRef.current = sentKey;
   });
-
-  // Gros bouton Scanner de l'accueil (/photo?camera=1) : l'appareil photo
-  // intégré s'ouvre tout de suite, sans passer par le choix appareil / galerie
-  // (façon Shazam). S'il ne s'ouvre pas, CameraBurst propose l'appareil photo
-  // du téléphone. En le fermant, on retrouve ce choix.
-  useEffect(() => {
-    if (openCamera && !resume) setCameraMode('new');
-  }, [openCamera, resume]);
 
   // Photo gardée par un visiteur qui n'est jamais revenu : effacée après 24 h
   useEffect(() => {

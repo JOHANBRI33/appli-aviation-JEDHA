@@ -20,10 +20,11 @@
  * même avant le chargement du JavaScript.
  */
 
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import Image from 'next/image';
 import { finishIntro } from '@/app/bienvenue/actions';
 import { SLOGAN } from '@/lib/intro';
+import { usePrefersReducedMotion } from '@/lib/reduced-motion';
 import { PhoneFrame, PhotoCredit, ScanScreen, ResultScreen, HangarScreen, PassionScreen } from '@/components/IntroScreens';
 
 // Durée d'une étape quand elles défilent seules (les écrans s'animent en 3 s environ)
@@ -61,12 +62,11 @@ export default function WelcomeIntro() {
   const [paused, setPaused] = useState(false);
   // Défilement automatique : coupé si moins d'animations, ou dès que
   // l'utilisateur change lui-même d'étape (il lit à son rythme)
-  const [autoplay, setAutoplay] = useState(true);
+  const [autoplayWanted, setAutoplay] = useState(true);
+  // Sur le serveur : défilement prévu, comme avant
+  const reducedMotion = usePrefersReducedMotion(false);
+  const autoplay = autoplayWanted && !reducedMotion;
   const isLast = index === STEPS.length - 1;
-
-  useEffect(() => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) setAutoplay(false);
-  }, []);
 
   // Étape affichée = position du ruban / largeur d'une étape
   function handleScroll() {
