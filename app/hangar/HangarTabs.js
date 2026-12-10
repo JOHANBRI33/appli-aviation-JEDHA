@@ -3,9 +3,11 @@
 /**
  * app/hangar/HangarTabs.js
  *
- * Onglets « Vus en vrai » / « Collection » du Hangar et grille de vignettes
- * (2 colonnes). Seul morceau interactif de l'écran : il garde en mémoire
- * l'onglet choisi, la recherche et le tri (useState).
+ * Liste « Vus en vrai » du Hangar et grille de vignettes (2 colonnes).
+ * Seul morceau interactif de l'écran : il garde en mémoire la recherche et
+ * le tri (useState). L'onglet « Collection » a disparu avec la collection
+ * (migration 015) ; le nom du fichier est gardé pour ne pas multiplier
+ * les changements.
  *
  * Recherche et tri (s'il y a au moins 2 avions dans l'onglet) :
  *   - champ « Nom ou constructeur » : filtre en direct, sans tenir compte des
@@ -18,23 +20,19 @@
  *                    (Bronze), puis par nom
  *   Tout se fait dans le navigateur : rien n'est rechargé.
  *
- * Une vignette « Vus en vrai » ouvre la carte à collectionner de l'avion
+ * Une vignette ouvre la carte à collectionner de l'avion
  * (/hangar/carte/[id], écran 13), d'où l'on peut aller à la fiche.
- * Une vignette « Collection » (pas de photo, donc pas de carte) ouvre
- * directement la fiche /avions/[id]?depuis=hangar (écran 09).
  *
  * Props :
  *   seen        {object[]}  avions vus en vrai : { aircraft, photoUrl }
  *                           (photoUrl : adresse signée de la photo, ou null)
- *   collection  {object[]}  avions ajoutés depuis une fiche : { aircraft, photoUrl: null }
- *   afterTabs   {ReactNode} affiché juste sous les onglets (barre « Catalogue » de la page)
+ *   afterTabs   {ReactNode} affiché juste sous le titre (barre « Catalogue » de la page)
  */
 
 import { useState } from 'react';
-import Link from 'next/link';
 import HangarTile from '@/components/HangarTile';
 import RarityTag from '@/components/RarityTag';
-import { InfoIcon, PlusIcon, SearchIcon } from '@/components/icons';
+import { SearchIcon } from '@/components/icons';
 import { normalizeText } from '@/lib/texte';
 
 // Pastilles de tri, dans l'ordre d'affichage
@@ -51,16 +49,11 @@ const byName = (a, b) => compareFr(a.aircraft.name, b.aircraft.name);
 
 const UNKNOWN_MANUFACTURER = 'Constructeur inconnu';
 
-export default function HangarTabs({ seen, collection, afterTabs = null }) {
-  const [tab, setTab] = useState('seen');
+export default function HangarTabs({ seen, afterTabs = null }) {
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState('recent');
 
-  const tabs = [
-    { id: 'seen',       label: `Vus en vrai · ${seen.length}` },
-    { id: 'collection', label: `Collection · ${collection.length}` },
-  ];
-  const items = tab === 'seen' ? seen : collection;
+  const items = seen;
 
   // 1. Recherche par nom ou constructeur
   const search = normalizeText(query.trim());
@@ -75,49 +68,12 @@ export default function HangarTabs({ seen, collection, afterTabs = null }) {
 
   return (
     <div className="flex flex-col gap-4.5">
-      {/* Sélecteur d'onglets : fond blanc et contour bleu, pour se détacher du
-          ciel et du décor (le fond gris se fondait dans le reste) */}
-      <div
-        role="tablist"
-        aria-label="Avions du Hangar"
-        className="flex gap-1 rounded-md border-2 border-brand-blue/45 bg-surface-raised p-1"
-      >
-        {tabs.map(({ id, label }) => {
-          const active = tab === id;
-          return (
-            <button
-              key={id}
-              type="button"
-              role="tab"
-              id={`onglet-${id}`}
-              aria-selected={active}
-              aria-controls="hangar-grille"
-              onClick={() => setTab(id)}
-              className={`min-h-11 flex-1 rounded-[11px] text-sm
-                          ${active
-                            // Onglet actif en bleu (charte : brand-blue = onglet actif), bien visible sur le ciel
-                            ? 'gloss bg-brand-blue font-semibold text-on-brand shadow-tab'
-                            : 'font-medium text-brand-navy'}`}
-            >
-              {label}
-            </button>
-          );
-        })}
-      </div>
+      {/* Titre de la liste (il n'y a plus qu'un onglet depuis la migration 015) */}
+      <h2 id="hangar-titre" className="typo-title-md text-ink">Vus en vrai · {seen.length}</h2>
 
       {afterTabs}
 
-      <div id="hangar-grille" role="tabpanel" aria-labelledby={`onglet-${tab}`} className="flex flex-col gap-4.5">
-        {/* Explication de l'onglet Collection (écran 08) */}
-        {tab === 'collection' && (
-          <p className="flex gap-2.5 rounded-md bg-brand-blue-soft px-3.5 py-3 text-ink">
-            <InfoIcon className="mt-0.5 h-4.5 w-4.5 text-brand-blue" />
-            <span className="typo-body-sm">
-              Les avions que tu n’as pas pu voir en vrai. Ils complètent ta collection mais ne
-              rapportent pas de points : pour ça, il faut les prendre en photo.
-            </span>
-          </p>
-        )}
+      <div id="hangar-grille" aria-labelledby="hangar-titre" className="flex flex-col gap-4.5">
 
         {/* Recherche et tri : utiles seulement à partir de 2 avions */}
         {items.length >= 2 && (
@@ -174,7 +130,7 @@ export default function HangarTabs({ seen, collection, afterTabs = null }) {
           </div>
         )}
 
-        {tab === 'seen' && items.length === 0 && (
+        {items.length === 0 && (
           <p className="typo-body text-ink-muted">
             Aucun avion vu en vrai pour l’instant. Appuie sur Scanner pour photographier ton premier avion.
           </p>
@@ -182,11 +138,11 @@ export default function HangarTabs({ seen, collection, afterTabs = null }) {
 
         {search !== '' && found.length === 0 && (
           <p className="typo-body text-ink-muted">
-            Aucun avion de cet onglet ne correspond à « {query.trim()} ».
+            Aucun avion de ton Hangar ne correspond à « {query.trim()} ».
           </p>
         )}
 
-        {groups.map((group, index) => (
+        {groups.map(group => (
           <section key={group.key} aria-label={group.label} className="flex flex-col gap-2.5">
             {/* Titre du groupe (tri par constructeur ou par rareté) */}
             {group.title && (
@@ -199,26 +155,11 @@ export default function HangarTabs({ seen, collection, afterTabs = null }) {
                   <HangarTile
                     aircraft={aircraft}
                     photoUrl={photoUrl}
-                    mode={tab}
-                    href={tab === 'seen' ? `/hangar/carte/${aircraft.id}` : `/avions/${aircraft.id}?depuis=hangar`}
+                    mode="seen"
+                    href={`/hangar/carte/${aircraft.id}`}
                   />
                 </li>
               ))}
-
-              {/* Dernière case de la collection : ajouter un avion depuis la recherche */}
-              {tab === 'collection' && search === '' && index === groups.length - 1 && (
-                <li>
-                  <Link
-                    href="/recherche"
-                    className="flex h-full min-h-47 flex-col items-center justify-center gap-2 rounded-lg
-                               border-[1.5px] border-dashed border-brand-blue text-center text-[13px]
-                               font-semibold text-brand-blue active:bg-brand-blue-soft"
-                  >
-                    <PlusIcon className="h-7 w-7" />
-                    <span>Ajouter depuis<br />la recherche</span>
-                  </Link>
-                </li>
-              )}
             </ul>
           </section>
         ))}

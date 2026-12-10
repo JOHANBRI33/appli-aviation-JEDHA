@@ -149,6 +149,11 @@ SELECT
   (array_agg(p.place ORDER BY p.created_at) FILTER (WHERE p.place IS NOT NULL))[1]
                      AS place,
 
+  -- Rapporte-t-il ses points ? (earnsPoints de lib/points.js)
+  bool_or(p.proposed_aircraft_ids IS NULL
+          OR p.aircraft_id = ANY (p.proposed_aircraft_ids))
+                     AS earns_points,
+
   CASE
     WHEN NOT bool_or(p.proposed_aircraft_ids IS NULL
                      OR p.aircraft_id = ANY (p.proposed_aircraft_ids)) THEN 0
