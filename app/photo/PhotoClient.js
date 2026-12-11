@@ -1508,12 +1508,14 @@ function AircraftResult({
       </div>
 
       {/* Action principale collée en bas de l'écran, à portée de pouce,
-          même quand la description est longue */}
-      <div className="sticky bottom-0 flex flex-col gap-2.5 border-t border-line bg-surface px-6 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+          même quand la description est longue. Seulement le bouton : pas de
+          bandeau ni de trait autour (demande de Fred, 11/12/2026). La zone
+          laisse passer les doigts (pointer-events-none), sauf sur ses éléments. */}
+      <div className="pointer-events-none sticky bottom-0 flex flex-col gap-2.5 px-6 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] [&>*]:pointer-events-auto">
         {canAdd && !loggedIn && !autoSave ? (
           // Visiteur : l'avion rejoindra son Hangar une fois le compte créé
           <>
-            <p className="typo-body-sm text-center text-ink-muted">
+            <p className="typo-body-sm rounded-sm bg-surface-raised px-3 py-2 text-center text-ink-muted">
               Tu veux garder cette photo dans ton Hangar ? Crée ton compte ou connecte-toi :
               l’avion y sera ajouté tout seul.
             </p>
@@ -1537,7 +1539,7 @@ function AircraftResult({
         ) : canAdd ? (
           <>
             {saveError && (
-              <p role="alert" className="typo-body-sm flex items-center gap-2 text-danger">
+              <p role="alert" className="typo-body-sm flex items-center gap-2 self-center rounded-sm bg-surface-raised px-3 py-2 text-danger">
                 <AlertIcon className="h-4 w-4" />
                 {saveError}
               </p>
@@ -1546,7 +1548,8 @@ function AircraftResult({
               type="button"
               onClick={addToHangar}
               disabled={saveStep === 'saving'}
-              className={`${PRIMARY_BUTTON} disabled:opacity-60`}
+              // btn-3d-plain : sans le liseré clair (seulement le bouton, demande du 11/12/2026)
+              className={`${PRIMARY_BUTTON} btn-3d-plain disabled:opacity-60`}
             >
               {saveStep === 'saving'
                 ? 'Ajout en cours…'

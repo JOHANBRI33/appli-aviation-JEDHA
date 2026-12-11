@@ -571,6 +571,17 @@
   }
 }
 
+@utility btn-3d-plain {
+  /* À ajouter à btn-3d : le même bouton brillant, SANS le liseré clair à
+     l'intérieur du bord (seulement le halo bleu dessous). Utilisé par
+     « Ajouter à mon Hangar » après l'identification (demande de Fred,
+     11/12/2026). !important : passe devant les ombres de btn-3d. */
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--color-brand-blue) 45%, transparent) !important;
+  &:active {
+    box-shadow: 0 3px 8px color-mix(in srgb, var(--color-brand-blue) 40%, transparent) !important;
+  }
+}
+
 @utility btn-3d-light {
   border-bottom-width: 4px;
   border-bottom-color: color-mix(in srgb, var(--color-ink) 18%, var(--color-line));
