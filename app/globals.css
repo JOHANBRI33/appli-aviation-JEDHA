@@ -682,3 +682,86 @@
     background-color: color-mix(in srgb, var(--color-on-brand) 55%, transparent);
   }
 }
+
+/* ── Capitaine Hunter, l'avatar du Copilote (components/CaptainHunter.js) ──
+   L'état est dans data-state : ecoute / reflechit / parle. Ce qui s'affiche
+   selon l'état marche toujours ; les mouvements seulement avec la classe
+   captain-animated et si l'utilisateur n'a pas demandé moins d'animations.
+   La tête tourne autour du cou (120, 212 dans le dessin). */
+.captain .captain-head { transform-box: view-box; transform-origin: 120px 212px; }
+.captain .captain-breath { transform-box: view-box; transform-origin: 120px 260px; }
+.captain .captain-eye { transform-box: fill-box; transform-origin: center; }
+.captain .captain-mouth { transform-box: fill-box; transform-origin: center; }
+.captain .captain-sheen { transform-box: view-box; transform-origin: 120px 120px; }
+.captain .captain-lid,
+.captain .captain-mouth-open,
+.captain .captain-dots { opacity: 0; }
+.captain[data-state='parle'] .captain-lid,
+.captain[data-state='parle'] .captain-mouth-open,
+.captain[data-state='reflechit'] .captain-dots { opacity: 1; }
+.captain[data-state='parle'] .captain-smile,
+.captain[data-state='reflechit'] .captain-smile { opacity: 0; }
+.captain[data-state='reflechit'] .captain-head { transform: rotate(6deg); }
+.captain[data-state='reflechit'] .captain-eyes { transform: translate(7px, -6px); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .captain-animated .captain-head { animation: captain-head 7s ease-in-out infinite; }
+  .captain-animated[data-state='parle'] .captain-head { animation: captain-head-talk 2.6s ease-in-out infinite; }
+  .captain-animated[data-state='reflechit'] .captain-head { animation: captain-head-think 3s ease-in-out infinite; }
+  .captain-animated .captain-breath { animation: captain-breath 4s ease-in-out infinite; }
+  .captain-animated[data-state='ecoute'] .captain-eyes { animation: captain-look 6s ease-in-out infinite; }
+  .captain-animated .captain-eye { animation: captain-blink 4.2s infinite; }
+  .captain-animated .captain-glow,
+  .captain-animated .captain-led { animation: captain-glow 2.4s ease-in-out infinite; }
+  .captain-animated[data-state='parle'] .captain-mouth { animation: captain-talk 0.9s ease-in-out infinite; }
+  .captain-animated .captain-dot { animation: captain-dot 1.2s ease-in-out infinite; }
+  .captain-animated .captain-dot:nth-child(2) { animation-delay: 0.2s; }
+  .captain-animated .captain-dot:nth-child(3) { animation-delay: 0.4s; }
+  .captain-animated .captain-sheen { animation: captain-sheen 5s ease-in-out infinite; }
+}
+
+@keyframes captain-head {
+  0%, 100% { transform: rotate(0deg) translateY(0); }
+  15% { transform: rotate(-4deg) translateY(-1px); }
+  30% { transform: rotate(-3deg) translateY(0); }
+  45% { transform: rotate(3.5deg) translateY(-1px); }
+  60% { transform: rotate(2deg) translateY(1px); }
+  72% { transform: rotate(0deg) translateY(-2px); }
+  80% { transform: rotate(0deg) translateY(2px); }
+  88% { transform: rotate(0deg) translateY(-1px); }
+}
+@keyframes captain-head-talk {
+  0%, 100% { transform: rotate(0deg) translateY(0); }
+  25% { transform: rotate(-2.5deg) translateY(-2px); }
+  50% { transform: rotate(1.5deg) translateY(1px); }
+  75% { transform: rotate(3deg) translateY(-1px); }
+}
+@keyframes captain-head-think {
+  0%, 100% { transform: rotate(6deg); }
+  50% { transform: rotate(8deg) translateY(-1px); }
+}
+@keyframes captain-breath { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(1.015); } }
+@keyframes captain-look {
+  0%, 18% { transform: translate(0, 0); }
+  24%, 40% { transform: translate(-8px, 1px); }
+  46%, 60% { transform: translate(8px, 1px); }
+  66%, 78% { transform: translate(2px, -4px); }
+  84%, 100% { transform: translate(0, 0); }
+}
+@keyframes captain-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.08); } }
+@keyframes captain-glow { 0%, 100% { opacity: 0.4; } 50% { opacity: 0.8; } }
+@keyframes captain-talk {
+  0% { transform: scaleY(0.25) scaleX(1); }
+  15% { transform: scaleY(1) scaleX(0.85); }
+  30% { transform: scaleY(0.45) scaleX(1.05); }
+  45% { transform: scaleY(0.9) scaleX(0.9); }
+  60% { transform: scaleY(0.2) scaleX(1.1); }
+  75% { transform: scaleY(0.7) scaleX(0.95); }
+  100% { transform: scaleY(0.25) scaleX(1); }
+}
+@keyframes captain-dot { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
+@keyframes captain-sheen {
+  0%, 60% { transform: rotate(18deg) translateX(-100px); opacity: 0; }
+  70% { opacity: 0.5; }
+  90%, 100% { transform: rotate(18deg) translateX(120px); opacity: 0; }
+}

@@ -13,14 +13,21 @@
  * navigateur ni en base côté appli) ; n8n garde les derniers messages
  * de chaque utilisateur pour suivre la discussion (Simple Memory).
  *
+ * Avatar : Capitaine Hunter (components/CaptainHunter.js, validé le
+ * 11/12/2026), dans le bouton, en haut du panneau et à côté de chaque
+ * réponse. En haut du panneau, il réfléchit pendant que la réponse arrive,
+ * puis parle quelques secondes (TALK_MS), puis écoute.
+ *
  * Props :
  *   aircraftName  {string}  nom de l'avion de la fiche (« Dassault Rafale »)
  */
 
 import { useEffect, useRef, useState } from 'react';
-import { MessageCircleIcon, SendIcon, XIcon } from '@/components/icons';
+import { SendIcon, XIcon } from '@/components/icons';
+import CaptainHunter from '@/components/CaptainHunter';
 
 const MAX_MESSAGE = 500; // même limite que la route
+const TALK_MS = 3000;    // durée de l'animation « il parle » après une réponse
 
 export default function CopiloteChat({ aircraftName }) {
   const [open, setOpen] = useState(false);
@@ -28,8 +35,13 @@ export default function CopiloteChat({ aircraftName }) {
   const [input, setInput] = useState('');
   const [pending, setPending] = useState(false);
   const [error, setError] = useState(null);
+  const [talking, setTalking] = useState(false);
   const listRef = useRef(null);
   const inputRef = useRef(null);
+  const talkTimer = useRef(null);
+
+  // Fermeture de la page : on arrête le minuteur « il parle »
+  useEffect(() => () => clearTimeout(talkTimer.current), []);
 
   // Nouveau message : on descend en bas de la discussion
   useEffect(() => {
@@ -67,6 +79,10 @@ export default function CopiloteChat({ aircraftName }) {
       }
       // Texte simple : on retire les astérisques de mise en gras s'il en reste
       setMessages(list => [...list, { from: 'copilote', text: data.reply.replace(/\*\*/g, '') }]);
+      // L'avatar parle quelques secondes, puis se remet à écouter
+      setTalking(true);
+      clearTimeout(talkTimer.current);
+      talkTimer.current = setTimeout(() => setTalking(false), TALK_MS);
     } catch {
       setError('Pas de connexion. Vérifie ton réseau et réessaie.');
     } finally {
@@ -80,9 +96,11 @@ export default function CopiloteChat({ aircraftName }) {
         type="button"
         onClick={() => setOpen(true)}
         className="typo-label flex min-h-11 w-full items-center justify-center gap-2 rounded-md border border-line
-                   bg-surface-raised px-5 text-brand-blue btn-gloss-light"
+                   bg-surface-raised py-1 pr-5 pl-2 text-brand-blue btn-gloss-light"
       >
-        <MessageCircleIcon className="h-5 w-5" />
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-line bg-brand-blue-soft">
+          <CaptainHunter headOnly size={32} animated={false} />
+        </span>
         Demande au Copilote
       </button>
 
@@ -96,7 +114,13 @@ export default function CopiloteChat({ aircraftName }) {
         >
           {/* En-tête : titre et bouton Fermer */}
           <div className="flex items-center justify-between gap-3 border-b border-line px-6 py-3">
-            <div className="flex min-w-0 flex-col">
+            <CaptainHunter
+              state={pending ? 'reflechit' : talking ? 'parle' : 'ecoute'}
+              size={64}
+              className="-my-1 shrink-0"
+            />
+            <div className="flex min-w-0 flex-1 flex-col">
+              <p className="typo-data text-ink-muted">Capitaine Hunter</p>
               <h2 id="copilote-titre" className="typo-title-md text-ink">Copilote</h2>
               <p className="typo-body-sm truncate text-ink-muted">{aircraftName} · tes avions et tes points</p>
             </div>
@@ -117,17 +141,25 @@ export default function CopiloteChat({ aircraftName }) {
                 Pose une question sur le {aircraftName}, ou demande-moi quels avions sont dans ton Hangar.
               </p>
             )}
-            {messages.map((message, i) => (
+            {messages.map((message, i) => message.from === 'moi' ? (
               <p
                 key={i}
-                className={`typo-body max-w-[85%] whitespace-pre-line rounded-lg px-4 py-2.5
-                            ${message.from === 'moi'
-                              ? 'self-end bg-brand-blue text-on-brand'
-                              : 'self-start border border-line bg-surface text-ink'}`}
+                className="typo-body max-w-[85%] self-end whitespace-pre-line rounded-lg bg-brand-blue px-4 py-2.5 text-on-brand"
               >
-                <span className="sr-only">{message.from === 'moi' ? 'Toi : ' : 'Copilote : '}</span>
+                <span className="sr-only">Toi : </span>
                 {message.text}
               </p>
+            ) : (
+              // Réponse du Copilote : son petit avatar à gauche de la bulle
+              <div key={i} className="flex max-w-[92%] items-end gap-2 self-start">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full border border-line bg-brand-blue-soft">
+                  <CaptainHunter headOnly size={28} animated={false} />
+                </span>
+                <p className="typo-body whitespace-pre-line rounded-lg border border-line bg-surface px-4 py-2.5 text-ink">
+                  <span className="sr-only">Copilote : </span>
+                  {message.text}
+                </p>
+              </div>
             ))}
             {pending && <p className="typo-body-sm self-start text-ink-muted">Le Copilote réfléchit…</p>}
             {error && (
