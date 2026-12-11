@@ -36,8 +36,8 @@ export default function ConfidentialitePage() {
       <LegalSection title="Ce que nous enregistrons">
         <p><strong>Ton compte</strong> (si tu en crées un) :</p>
         <ul>
-          <li>ton email et ton pseudo ;</li>
-          <li>ton mot de passe, gardé sous forme chiffrée : personne de l&apos;équipe ne peut le lire ;</li>
+          <li>ton email et ton pseudo ; si tu te connectes avec Google, Google transmet aussi ton nom et ta photo de profil, conservés avec ton compte d&apos;authentification chez Supabase. L&apos;appli continue d&apos;utiliser le pseudo et l&apos;avatar que tu as choisis ;</li>
+          <li>si tu as choisi un mot de passe, il est gardé sous forme chiffrée : personne de l&apos;équipe ne peut le lire ;</li>
           <li>l&apos;avatar que tu choisis, et ta photo de profil si tu en ajoutes une (visible par toi seul).</li>
         </ul>
         <p><strong>Ton Hangar</strong> :</p>
@@ -88,9 +88,10 @@ export default function ConfidentialitePage() {
       <LegalSection title="Dans ton téléphone">
         <p>
           L&apos;appli utilise uniquement des cookies nécessaires à son fonctionnement : ceux qui te gardent
-          connecté, deux cookies courts qui te ramènent à la bonne page après l&apos;inscription ou un
-          changement de mot de passe, et un cookie qui retient que tu as déjà vu la présentation de l&apos;appli
-          (pendant un an). Ils ne demandent pas ton accord, car l&apos;appli ne marche pas sans eux.
+          connecté, des cookies temporaires qui sécurisent la connexion et te ramènent à la bonne page après
+          l&apos;inscription, la connexion Google ou un changement de mot de passe, et un cookie qui retient que
+          tu as déjà vu la présentation de l&apos;appli (pendant un an). Ils ne demandent pas ton accord, car
+          l&apos;appli ne marche pas sans eux.
         </p>
         <p>Ton navigateur garde aussi :</p>
         <ul>
@@ -116,8 +117,8 @@ export default function ConfidentialitePage() {
       <LegalSection title="Nos prestataires">
         <ul>
           <li>Vercel (hébergement du site, États-Unis) ;</li>
-          <li>Supabase (comptes, Hangar et photos) ;</li>
-          <li>Google (analyse des photos par Gemini) ;</li>
+          <li>Supabase (comptes, connexion et Hangar, photos) ;</li>
+          <li>Google (connexion au compte et analyse des photos par Gemini) ;</li>
           <li>adsb.lol (avions en vol, reçoit seulement une position arrondie à 5 km).</li>
         </ul>
         <p>

@@ -13,7 +13,7 @@
 import { cookies, headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
-import { safeNextPath, NEXT_COOKIE, RESET_COOKIE } from '@/lib/redirection'
+import { safeNextPath, GOOGLE_OAUTH_COOKIE, NEXT_COOKIE, RESET_COOKIE } from '@/lib/redirection'
 
 // Mêmes règles que la base (supabase/migrations/003_users.sql) : on vérifie
 // ici d'abord pour donner un message clair avant d'appeler Supabase.
@@ -32,6 +32,7 @@ const MESSAGES = {
   tooManyAttempts:  'Trop de tentatives. Réessaie dans quelques minutes.',
   passwordMismatch: 'Les deux mots de passe ne sont pas identiques.',
   samePassword:     'Choisis un mot de passe différent de l’ancien.',
+  googleAuth:       'La connexion avec Google n’a pas abouti. Pour un premier compte, crée d’abord un compte avec un pseudo.',
   unknown:          'Une erreur est survenue. Réessaie dans un instant.',
 }
 
@@ -145,6 +146,44 @@ export async function signIn(previousState, formData) {
   }
 
   redirect(next)
+}
+
+// ─── Connexion avec Google ───────────────────────────────────────────────────
+
+/**
+ * Démarre OAuth avec Google. Supabase conserve le vérificateur PKCE dans un
+ * cookie HttpOnly ; /auth/confirm échange le code au retour et ouvre la session.
+ * Les nouveaux comptes doivent d'abord être créés avec un pseudo : le trigger
+ * de profils actuel exige ce champ à la création d'un utilisateur.
+ */
+export async function signInWithGoogle(previousState, formData) {
+  const next = safeNextPath(formData.get('suivant'))
+  const supabase = await createClient()
+  const { data, error } = await supabase.auth.signInWithOAuth({
+    provider: 'google',
+    options: {
+      redirectTo: `${await siteOrigin()}/auth/confirm`,
+      scopes: 'openid email profile',
+    },
+  })
+
+  if (error || !data?.url) {
+    console.error('signInWithGoogle: erreur Supabase :', error?.code, error?.message)
+    return { error: MESSAGES.googleAuth }
+  }
+
+  const cookieStore = await cookies()
+  const cookieOptions = {
+    httpOnly: true,
+    sameSite: 'lax',
+    path: '/',
+    maxAge: 10 * 60,
+    secure: process.env.NODE_ENV === 'production',
+  }
+  cookieStore.set(NEXT_COOKIE, next, { ...cookieOptions, maxAge: 24 * 60 * 60 })
+  cookieStore.set(GOOGLE_OAUTH_COOKIE, '1', cookieOptions)
+
+  redirect(data.url)
 }
 
 // ─── Choix du pseudo (compte sans profil) ────────────────────────────────────

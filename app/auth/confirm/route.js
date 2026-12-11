@@ -1,7 +1,8 @@
 /**
- * app/auth/confirm/route.js — retour du lien de confirmation reçu par email
+ * app/auth/confirm/route.js — retour des liens email et de la connexion OAuth
  *
  * Après l'inscription, Supabase envoie un mail dont le lien arrive ici.
+ * Pour Google, Supabase renvoie également le code OAuth vers cette route.
  * On échange le contenu du lien contre une session (l'utilisateur est alors
  * connecté), puis on l'envoie sur son Hangar, ou sur la page notée par
  * signUp dans le cookie NEXT_COOKIE (ex. /photo?reprise=1 : l'avion qu'un
@@ -21,9 +22,9 @@
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
-import { safeNextPath, NEXT_COOKIE, RESET_COOKIE } from '@/lib/redirection'
+import { safeNextPath, GOOGLE_OAUTH_COOKIE, NEXT_COOKIE, RESET_COOKIE } from '@/lib/redirection'
 
-// Types de lien gérés ici : inscription, et réinitialisation du mot de passe
+// Types de lien email gérés ici : inscription et réinitialisation du mot de passe
 const ACCEPTED_TYPES = new Set(['email', 'signup', 'recovery'])
 
 export async function GET(request) {
@@ -35,12 +36,16 @@ export async function GET(request) {
   // toujours vérifiée (chemin interne seulement)
   const cookieStore = await cookies()
   const next = safeNextPath(searchParams.get('suivant') ?? cookieStore.get(NEXT_COOKIE)?.value)
+  const isGoogleAuth = cookieStore.has(GOOGLE_OAUTH_COOKIE)
   cookieStore.delete(NEXT_COOKIE)
+  cookieStore.delete(GOOGLE_OAUTH_COOKIE)
 
   const supabase = await createClient()
   let error = null
 
-  if (tokenHash && ACCEPTED_TYPES.has(type)) {
+  if (searchParams.has('error')) {
+    error = { message: 'connexion OAuth refusée' }
+  } else if (tokenHash && ACCEPTED_TYPES.has(type)) {
     ;({ error } = await supabase.auth.verifyOtp({ type, token_hash: tokenHash }))
   } else if (code) {
     ;({ error } = await supabase.auth.exchangeCodeForSession(code))
@@ -54,7 +59,11 @@ export async function GET(request) {
   if (error) {
     console.warn('/auth/confirm : lien refusé :', error.message)
     // Lien expiré, déjà utilisé ou ouvert dans un autre navigateur
-    redirect(isReset ? '/connexion?erreur=lien-mot-de-passe' : '/connexion?erreur=lien')
+    redirect(isReset
+      ? '/connexion?erreur=lien-mot-de-passe'
+      : isGoogleAuth
+        ? '/connexion?erreur=google'
+        : '/connexion?erreur=lien')
   }
 
   redirect(isReset ? '/nouveau-mot-de-passe' : next)
