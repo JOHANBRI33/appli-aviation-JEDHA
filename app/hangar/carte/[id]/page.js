@@ -5,8 +5,9 @@
  * collectionner d'un avion vu en vrai, en grand sur fond bleu nuit.
  * On y arrive en touchant une vignette « Vus en vrai » du Hangar.
  *
- * Seuls les avions photographiés ont une carte : un avion de l'onglet
- * « Collection » (ou inconnu) renvoie la page « introuvable ».
+ * Tous les avions du Hangar ont été photographiés (vue `hangar`, migration
+ * 016) : chacun a sa carte. Un avion absent du Hangar (ou inconnu) renvoie
+ * la page « introuvable ».
  *
  * Le nom, les caractéristiques et la rareté viennent de la table `aircraft`.
  * La prise de vue (date seen_at, lieu) vient de la capture de l'utilisateur
@@ -15,6 +16,7 @@
  */
 
 import { Suspense } from 'react';
+import { connection } from 'next/server';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { cacheLife } from 'next/cache';
@@ -76,6 +78,9 @@ export default function CardPage({ params }) {
 }
 
 async function CardContent({ params }) {
+  // Calculé à chaque visite (lecture de la session et des cookies)
+  await connection();
+
   const { id } = await params;
   // Page réservée aux utilisateurs connectés (vérifiée ici en plus du proxy)
   await requireUser(`/hangar/carte/${encodeURIComponent(id)}`);
@@ -84,11 +89,9 @@ async function CardContent({ params }) {
   if (!aircraft) notFound();
 
   // Cartes de l'utilisateur = ses avions vus en vrai, du plus ancien au plus récent
-  const cards = captures
-    .filter(capture => capture.status === 'seen')
-    .sort((a, b) => a.seen_at.localeCompare(b.seen_at));
+  const cards = [...captures].sort((a, b) => a.seen_at.localeCompare(b.seen_at));
 
-  // Seul un avion vu en vrai a une carte (pas un avion de la collection)
+  // Avion absent du Hangar : pas de carte
   const index = cards.findIndex(capture => capture.aircraft_id === id);
   if (index === -1) notFound();
   const capture = cards[index];

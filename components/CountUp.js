@@ -17,18 +17,20 @@
  */
 
 import { useEffect, useState } from 'react';
+import { usePrefersReducedMotion } from '@/lib/reduced-motion';
 
 const numberFr = new Intl.NumberFormat('fr-FR');
 
 export default function CountUp({ value, duration = 1200, delay = 0 }) {
   const [shown, setShown] = useState(0);
+  // Sur le serveur : 0 puis le défilement, comme avant
+  const reducedMotion = usePrefersReducedMotion(false);
+  const target = Number(value) || 0;
+  // Moins d'animations, ou rien à faire défiler : la valeur tout de suite
+  const instant = reducedMotion || target === 0;
 
   useEffect(() => {
-    const target = Number(value) || 0;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || target === 0) {
-      setShown(target);
-      return;
-    }
+    if (instant) return;
 
     let frame;
     let start;
@@ -42,11 +44,11 @@ export default function CountUp({ value, duration = 1200, delay = 0 }) {
     };
     const timer = setTimeout(() => { frame = requestAnimationFrame(step); }, delay);
     return () => { clearTimeout(timer); cancelAnimationFrame(frame); };
-  }, [value, duration, delay]);
+  }, [target, instant, duration, delay]);
 
   return (
     <>
-      <span aria-hidden="true" className="tabular-nums">{numberFr.format(shown)}</span>
+      <span aria-hidden="true" className="tabular-nums">{numberFr.format(instant ? target : shown)}</span>
       <span className="sr-only">{numberFr.format(Number(value) || 0)}</span>
     </>
   );

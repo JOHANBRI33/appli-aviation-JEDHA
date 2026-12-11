@@ -30,6 +30,11 @@ const LINKS = [
   { href: '/classement', label: 'Classement' },
 ];
 
+// « Importer » touché alors qu'on est déjà sur /photo : un lien vers la même
+// adresse ne remet pas l'écran à zéro (il resterait sur « +100 »). On envoie
+// donc ce signal, écouté par app/photo/PhotoClient.js, qui repart de zéro.
+export const NEW_PHOTO_EVENT = 'flighthunter:nouvelle-photo';
+
 // Écrans sans barre (début du chemin)
 const HIDDEN_ON = ['/labo', '/connexion', '/inscription'];
 
@@ -69,6 +74,11 @@ export default function TopNav({ account }) {
         <Link
           href="/photo"
           title="Importer une photo"
+          onClick={event => {
+            if (pathname !== '/photo') return; // ailleurs : le lien s'ouvre normalement
+            event.preventDefault();
+            window.dispatchEvent(new Event(NEW_PHOTO_EVENT));
+          }}
           className="typo-label flex h-11 items-center gap-2 whitespace-nowrap rounded-md bg-brand-blue px-4 text-on-brand hover:bg-brand-blue-strong btn-3d"
         >
           <CameraIcon className="h-5 w-5" />

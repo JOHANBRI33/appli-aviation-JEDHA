@@ -24,7 +24,7 @@
  * (les avions qui passent d'habitude dans le ciel sont retirés sur cet écran).
  */
 
-import { useEffect, useState } from 'react';
+import { usePrefersReducedMotion } from '@/lib/reduced-motion';
 
 const CYCLE = '30s';
 
@@ -63,14 +63,9 @@ const CROSS = [
 const FIGURES = [LOOP, ...FORMATION, ...CROSS];
 
 export default function AirshowSky() {
-  const [enabled, setEnabled] = useState(false);
-
-  useEffect(() => {
-    // Moins d'animations demandé : on n'affiche rien
-    setEnabled(!window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-  }, []);
-
-  if (!enabled) return null;
+  // Moins d'animations demandé (ou rendu sur le serveur) : on n'affiche rien
+  const reducedMotion = usePrefersReducedMotion(true);
+  if (reducedMotion) return null;
 
   return (
     <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-[5] overflow-hidden">
