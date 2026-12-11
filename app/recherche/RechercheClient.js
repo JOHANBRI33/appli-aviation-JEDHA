@@ -23,6 +23,7 @@ import Link from 'next/link';
 import { SearchIcon, ChevronRightIcon, PlaneIcon } from '@/components/icons';
 import { normalizeText } from '@/lib/texte';
 import RarityBadge from '@/components/RarityBadge';
+import { RARITY_LEVELS } from '@/lib/points';
 
 // Filtres affichés, dans l'ordre (valeurs de la colonne aircraft.category)
 const FILTERS = [
@@ -157,12 +158,37 @@ function AircraftRow({ aircraft }) {
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="typo-item-title truncate text-ink">{aircraft.name}</span>
         {details && <span className="truncate text-xs text-ink-muted">{details}</span>}
+        <RarityLine rarity={aircraft.rarity} />
       </span>
-
-      {/* Badge ailé de la rareté (Bronze à Légendaire), lu « Badge Or » par le lecteur d'écran */}
-      <RarityBadge rarity={aircraft.rarity} width={44} />
 
       <ChevronRightIcon className="h-4.5 w-4.5 text-ink" />
     </Link>
+  );
+}
+
+// Couleur du texte de chaque niveau, écrite en entier pour que Tailwind la détecte
+const RARITY_TEXT = {
+  1: 'text-rarity-bronze',
+  2: 'text-rarity-argent',
+  3: 'text-rarity-or',
+  4: 'text-rarity-platine',
+  5: 'text-rarity-legendaire',
+};
+
+/**
+ * Badge ailé de la rareté (Bronze à Légendaire) et, à côté, son nom et ses points
+ * (« Or · 50 pts »), dans la couleur du niveau. Le texte est lu par le lecteur
+ * d'écran, le badge est donc décoratif. Sous le nom de l'avion, pour que le nom
+ * garde toute la largeur de la ligne.
+ */
+function RarityLine({ rarity }) {
+  const level = RARITY_LEVELS[rarity];
+  if (!level) return null;
+  return (
+    <span className={`mt-0.5 flex items-center gap-1.5 ${RARITY_TEXT[rarity]}`}>
+      <RarityBadge rarity={rarity} width={34} decorative />
+      <span className="font-display text-sm leading-none font-bold uppercase">{level.label}</span>
+      <span className="typo-data">· {level.points} pts</span>
+    </span>
   );
 }

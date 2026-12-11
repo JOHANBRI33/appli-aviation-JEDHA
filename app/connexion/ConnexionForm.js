@@ -9,8 +9,17 @@
  *
  * Email mémorisé : à chaque envoi, l'email est gardé dans ce navigateur
  * (localStorage, jamais le mot de passe) et pré-rempli à la visite suivante.
- * autoComplete="username" aide aussi le gestionnaire de mots de passe du
- * téléphone à proposer d'enregistrer le compte.
+ *
+ * Mot de passe : l'appli ne le garde JAMAIS. C'est le gestionnaire de mots de
+ * passe du téléphone (Google, iCloud…) qui le propose. autoComplete="username"
+ * et "current-password" l'aident à reconnaître le formulaire, mais un envoi
+ * par Server Action ne recharge pas la page et Chrome ne voit souvent pas que
+ * la connexion a réussi. Donc, une fois connecté (signIn renvoie { ok, next }) :
+ *   1. on demande à Chrome d'enregistrer l'identifiant (Credential Management
+ *      API, PasswordCredential : Chrome sur Android et ordinateur, donc aussi
+ *      l'appli Android) ; ailleurs (Safari…), rien, le navigateur fait seul ;
+ *   2. puis on ouvre la page suivante par une vraie navigation.
+ * Le mot de passe ne reste qu'en mémoire (passwordRef), le temps de l'étape 1.
  */
 
 import { useActionState, useEffect, useRef } from 'react'
@@ -37,6 +46,10 @@ export default function ConnexionForm() {
   const [state, formAction, pending] = useActionState(signIn, null)
   const [googleState, googleAction, googlePending] = useActionState(signInWithGoogle, null)
   const emailRef = useRef(null)
+  const passwordRef = useRef('')
+  // Connexion réussie : le bouton reste sur « Connexion… » jusqu'au départ
+  // (déduit de la réponse, sans état à part : pas de second rendu)
+  const leaving = Boolean(state?.ok)
 
   // Pré-remplit le dernier email utilisé (si le champ est encore vide)
   useEffect(() => {
@@ -48,8 +61,18 @@ export default function ConnexionForm() {
     }
   }, [])
 
+  // Connexion réussie : proposer d'enregistrer le mot de passe, puis partir
+  useEffect(() => {
+    if (!state?.ok) return
+    const email = String(emailRef.current?.value ?? '').trim()
+    const password = passwordRef.current
+    passwordRef.current = ''
+    saveCredential(email, password).finally(() => window.location.assign(state.next))
+  }, [state])
+
   // Garde l'email au moment de l'envoi, puis envoie le formulaire
   function handleSubmit(formData) {
+    passwordRef.current = String(formData.get('password') ?? '')
     try {
       localStorage.setItem(EMAIL_STORAGE_KEY, String(formData.get('email') ?? '').trim())
     } catch {
@@ -102,7 +125,7 @@ export default function ConnexionForm() {
         <FormError message={error} />
 
         <div className="flex flex-col gap-3 pt-2">
-          <SubmitButton pending={pending} pendingLabel="Connexion…">Se connecter</SubmitButton>
+          <SubmitButton pending={pending || leaving} pendingLabel="Connexion…">Se connecter</SubmitButton>
         </div>
       </form>
 
@@ -139,4 +162,23 @@ export default function ConnexionForm() {
       </p>
     </div>
   )
+}
+
+/**
+ * Demande au navigateur d'enregistrer l'identifiant (Chrome affiche
+ * « Enregistrer le mot de passe ? »). Sans PasswordCredential (Safari,
+ * Firefox), ne fait rien. N'attend jamais plus de 2 s : la connexion ne doit
+ * pas rester bloquée si le navigateur ne répond pas.
+ */
+async function saveCredential(email, password) {
+  if (!email || !password || typeof window.PasswordCredential !== 'function') return
+  try {
+    const credential = new window.PasswordCredential({ id: email, password })
+    await Promise.race([
+      navigator.credentials.store(credential),
+      new Promise((resolve) => setTimeout(resolve, 2000)),
+    ])
+  } catch {
+    // Refus ou navigateur sans gestionnaire : on continue sans
+  }
 }

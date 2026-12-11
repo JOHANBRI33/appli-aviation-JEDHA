@@ -85,6 +85,12 @@ export const ChevronLeftIcon = (props) => (
   </Icon>
 );
 
+export const ChevronDownIcon = (props) => (
+  <Icon {...props}>
+    <path d="m6 9 6 6 6-6" />
+  </Icon>
+);
+
 export const ChevronRightIcon = (props) => (
   <Icon {...props}>
     <path d="m9 18 6-6-6-6" />
@@ -230,5 +236,57 @@ export const ImageIcon = (props) => (
     <rect width="18" height="18" x="3" y="3" rx="2" />
     <circle cx="9" cy="9" r="2" />
     <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" />
+  </Icon>
+);
+
+/* Musées d'aviation (onglet Musées du Calendrier, carte du Ciel) : Lucide « landmark » */
+export const LandmarkIcon = (props) => (
+  <Icon {...props}>
+    <path d="M10 18v-7" />
+    <path d="M11.12 2.198a2 2 0 0 1 1.76.006l7.866 3.847c.476.233.31.949-.22.949H3.474c-.53 0-.695-.716-.22-.949z" />
+    <path d="M14 18v-7" />
+    <path d="M18 18v-7" />
+    <path d="M3 22h18" />
+    <path d="M6 18v-7" />
+  </Icon>
+);
+
+/* « Près de moi » : Lucide « locate-fixed » */
+export const LocateIcon = (props) => (
+  <Icon {...props}>
+    <line x1="2" x2="5" y1="12" y2="12" />
+    <line x1="19" x2="22" y1="12" y2="12" />
+    <line x1="12" x2="12" y1="2" y2="5" />
+    <line x1="12" x2="12" y1="19" y2="22" />
+    <circle cx="12" cy="12" r="7" />
+    <circle cx="12" cy="12" r="3" />
+  </Icon>
+);
+
+/* « Itinéraire » : Lucide « navigation » */
+export const NavigationIcon = (props) => (
+  <Icon {...props}>
+    <polygon points="3 11 22 2 13 21 11 13 3 11" />
+  </Icon>
+);
+
+// Copilote de la fiche avion (components/CopiloteChat.js)
+export const MessageCircleIcon = (props) => (
+  <Icon {...props}>
+    <path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" />
+  </Icon>
+);
+
+export const SendIcon = (props) => (
+  <Icon {...props}>
+    <path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z" />
+    <path d="m21.854 2.147-10.94 10.939" />
+  </Icon>
+);
+
+export const XIcon = (props) => (
+  <Icon {...props}>
+    <path d="M18 6 6 18" />
+    <path d="m6 6 12 12" />
   </Icon>
 );

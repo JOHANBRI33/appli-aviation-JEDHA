@@ -20,6 +20,10 @@
  *   selectedHex {string|null}   avion sélectionné
  *   onSelect    {function}      appelée avec le hex de l'avion touché
  *   label       {function}      nom à afficher pour un avion (bulle d'aide)
+ *   showPlanes  {boolean}       afficher les avions (bouton « Avions »)
+ *   museums     {object[]}      musées à afficher (vide = bouton « Musées » éteint)
+ *   selectedMuseumId {string|null} musée sélectionné
+ *   onSelectMuseum   {function}    appelée avec l'id du musée touché
  *
  * Retour arrière : Next 16 ne démonte pas une page quand on la quitte, il la
  * cache (composant <Activity> de React) et la réaffiche au retour. React
@@ -35,6 +39,7 @@ import 'leaflet/dist/leaflet.css';
 import { useEffect, useLayoutEffect, useState } from 'react';
 import L from 'leaflet';
 import { Circle, CircleMarker, MapContainer, Marker, TileLayer, useMap } from 'react-leaflet';
+import MuseumMarkers from '@/components/MuseumMarkers';
 
 const ATTRIBUTION =
   '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>'
@@ -88,7 +93,10 @@ function AttributionPrefix() {
   return null;
 }
 
-export default function CarteCiel({ center, radiusKm, aircraft, selectedHex, onSelect, label }) {
+export default function CarteCiel({
+  center, radiusKm, aircraft, selectedHex, onSelect, label,
+  showPlanes = true, museums = [], selectedMuseumId = null, onSelectMuseum = () => {},
+}) {
   // Numéro de la carte, augmenté chaque fois que la page est cachée (voir le
   // commentaire du haut). useLayoutEffect : le nettoyage a lieu juste avant
   // que la page soit cachée.
@@ -121,7 +129,10 @@ export default function CarteCiel({ center, radiusKm, aircraft, selectedHex, onS
         interactive={false}
       />
 
-      {aircraft.map(plane => (
+      {/* Musées sous les avions (les avions bougent, on doit pouvoir les toucher) */}
+      <MuseumMarkers museums={museums} selectedId={selectedMuseumId} onSelect={onSelectMuseum} />
+
+      {showPlanes && aircraft.map(plane => (
         <Marker
           key={plane.hex}
           position={[plane.lat, plane.lon]}

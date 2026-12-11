@@ -192,7 +192,7 @@ function LiveBanner({ live }) {
         <p className="typo-body-sm text-ink-muted">Tu y es ? Prends les avions en photo.</p>
       </div>
       <Link
-        href="/photo"
+        href="/photo?camera=1"
         className="typo-label flex h-11 shrink-0 items-center gap-2 rounded-md bg-brand-blue px-4 text-on-brand active:bg-brand-blue-strong btn-3d"
       >
         <CameraIcon className="h-5 w-5" />

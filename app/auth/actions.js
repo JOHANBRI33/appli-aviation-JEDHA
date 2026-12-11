@@ -145,7 +145,10 @@ export async function signIn(previousState, formData) {
     return { error: MESSAGES.unknown, values }
   }
 
-  redirect(next)
+  // Connecté (la session est déjà dans les cookies). Pas de redirect() ici :
+  // le formulaire (app/connexion/ConnexionForm.js) propose d'abord au
+  // téléphone d'enregistrer le mot de passe, puis ouvre lui-même `next`.
+  return { ok: true, next }
 }
 
 // ─── Connexion avec Google ───────────────────────────────────────────────────

@@ -28,8 +28,6 @@ import BackButton from '@/components/BackButton';
 import { CameraIcon } from '@/components/icons';
 import { requireProfile, getMyProfilePhotoUrl } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
-import { capturePoints } from '@/lib/points';
-import { selectCaptures } from '@/lib/captures';
 import { OR_VIF, ARGENT, CUIVRE, PODIUM_TINTS } from '@/lib/metaux';
 
 export const metadata = {
@@ -131,21 +129,16 @@ function withRanks(rows) {
 
 /**
  * Cas rare : plus de 100 joueurs classés et je ne suis pas dans la liste.
- * Mon score se calcule comme dans le Hangar, à partir de mes avions vus en
- * vrai encore visibles dans le catalogue (même règle que get_leaderboard).
+ * Mon score = la somme des points de ma vue hangar (migration 016), celle
+ * d'où get_leaderboard tire aussi les siens. Un avion masqué du catalogue
+ * n'y apparaît pas (la vue lit avec mes droits : RLS de aircraft).
  */
 async function myScoreOutsideList(supabase) {
-  const { data, error } = await selectCaptures(columns =>
-    supabase.from('captures').select(`${columns}, aircraft(rarity)`).eq('status', 'seen'),
-  );
+  const { data, error } = await supabase.from('hangar').select('points');
   if (error) throw new Error(`Lecture du Hangar impossible : ${error.message}`);
+  if (!data || data.length === 0) return { unranked: true };
 
-  // Un avion masqué n'est pas lisible (RLS) : aircraft vaut alors null
-  const seen = (data ?? []).filter(capture => capture.aircraft);
-  if (seen.length === 0) return { unranked: true };
-
-  // Même règle que get_leaderboard : rien pour un avion choisi hors des candidats
-  const score = seen.reduce((total, capture) => total + capturePoints(capture, capture.aircraft.rarity), 0);
+  const score = data.reduce((total, row) => total + row.points, 0);
   return { beyond: true, score };
 }
 

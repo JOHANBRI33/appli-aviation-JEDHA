@@ -11,11 +11,12 @@
  * Bas de fiche selon l'origine : ?depuis=hangar → écran 09 « Ma prise de vue »,
  * lu dans la capture de l'utilisateur connecté (lib/captures.js), avec sa
  * photo (adresse signée 1 h) et le bouton « Retirer de mon Hangar ».
- * Sinon : « Ajouter à ma collection » (Server Action addToCollection,
- * app/hangar/actions.js), ou « Déjà dans ton Hangar » si l'avion y est.
+ * Sinon : « Déjà dans ton Hangar » si l'avion y est, ou un lien vers le
+ * Scanner (plus de collection sans photo depuis la migration 016).
  */
 
 import { Suspense } from 'react';
+import { connection } from 'next/server';
 import { notFound } from 'next/navigation';
 import { cacheLife } from 'next/cache';
 import { createClient } from '@supabase/supabase-js';
@@ -23,12 +24,11 @@ import AircraftSheet from '@/components/AircraftSheet';
 import { PlaneIcon } from '@/components/icons';
 import Link from 'next/link';
 import RemoveCaptureButton from '@/components/RemoveCaptureButton';
-import AddToCollectionButton from '@/components/AddToCollectionButton';
 import { capturePoints, earnsPoints, pointsForRarity } from '@/lib/points';
 import { getCurrentUser } from '@/lib/auth';
-import { loginUrl } from '@/lib/redirection';
 import { getCapturePhotos, getMyCapture, seenDateFr, signPhotoUrls } from '@/lib/captures';
 import CapturePhotos from '@/components/CapturePhotos';
+import CopiloteChat from '@/components/CopiloteChat';
 
 const FICHE_COLUMNS = [
   'id', 'name', 'manufacturer', 'category', 'description',
@@ -76,6 +76,9 @@ export default function AircraftPage({ params, searchParams }) {
 }
 
 async function AircraftContent({ params, searchParams }) {
+  // Calculé à chaque visite (lecture de la session et des cookies)
+  await connection();
+
   const { id } = await params;
   const { depuis } = await searchParams;
   const fiche = await getAircraft(id);
@@ -89,8 +92,8 @@ async function AircraftContent({ params, searchParams }) {
     const capture = user ? await getMyCapture(id) : null;
 
     let panel = null;
-    if (capture?.status === 'seen') {
-      // Galerie (migration 012) ; sans elle, la couverture seule, comme avant
+    if (capture) {
+      // Galerie : les photos de l'avion (table photos, migration 016)
       const gallery = await getCapturePhotos(capture.id);
       const urls = await signPhotoUrls([capture.photo_path, ...(gallery ?? []).map(p => p.photo_path)]);
       const photos = gallery?.map(p => ({
@@ -99,50 +102,46 @@ async function AircraftContent({ params, searchParams }) {
         isCover: p.photo_path === capture.photo_path,
       })) ?? null;
       panel = <MyCapture capture={capture} photoUrl={urls.get(capture.photo_path) ?? null} photos={photos} fiche={fiche} />;
-    } else if (capture?.status === 'collection') {
-      panel = <InMyCollection fiche={fiche} />;
     }
 
     return (
       <AircraftSheet fiche={fiche} backHref="/hangar">
-        {panel}
+        {/* Rien à montrer (visiteur, avion pas dans le Hangar) : pas de panneau du bas.
+            Copilote (chatbot n8n) : comptes connectés seulement. */}
+        {(panel || user) ? (
+          <>
+            {panel}
+            {user && <CopiloteChat aircraftName={fiche.name} />}
+          </>
+        ) : null}
       </AircraftSheet>
     );
   }
 
-  // Ouverte depuis ailleurs : « Ajouter à ma collection » (ou l'état actuel)
+  // Ouverte depuis ailleurs : « Déjà dans ton Hangar » ou invitation à le photographier
   const user = await getCurrentUser();
   const capture = user ? await getMyCapture(id) : null;
 
   return (
     <AircraftSheet fiche={fiche} backHref="/">
-      <CollectionPanel fiche={fiche} loggedIn={Boolean(user)} capture={capture} />
+      <HangarPanel fiche={fiche} capture={capture} />
     </AircraftSheet>
   );
 }
 
 /**
- * Bas de fiche publique : ajouter l'avion à sa collection (sans photo,
- * 0 point). Déjà dans le Hangar → on le dit, avec un lien vers sa fiche
- * « depuis le Hangar ». Visiteur non connecté → lien vers la connexion.
+ * Bas de fiche publique. Avion déjà dans le Hangar → on le dit, avec un lien
+ * vers sa fiche « depuis le Hangar ». Sinon : seule une photo l'y fait entrer
+ * (la collection sans photo n'existe plus depuis la migration 016), d'où le
+ * lien vers le Scanner (qui demande la connexion à un visiteur).
  */
-function CollectionPanel({ fiche, loggedIn, capture }) {
+function HangarPanel({ fiche, capture }) {
   const fichePath = `/avions/${encodeURIComponent(fiche.id)}`;
-
-  if (!loggedIn) {
-    return (
-      <Link href={loginUrl(fichePath)} className="flex min-h-11 items-center text-sm font-semibold text-brand-blue">
-        Connecte-toi pour l’ajouter à ta collection
-      </Link>
-    );
-  }
 
   if (capture) {
     return (
       <div className="flex w-full items-center justify-between gap-3">
-        <p className="typo-item-title text-ink">
-          {capture.status === 'seen' ? 'Déjà dans ton Hangar · vu en vrai' : 'Déjà dans ta collection'}
-        </p>
+        <p className="typo-item-title text-ink">Déjà dans ton Hangar · vu en vrai</p>
         <Link href={`${fichePath}?depuis=hangar`} className="flex min-h-11 shrink-0 items-center text-sm font-semibold text-brand-blue">
           Voir
         </Link>
@@ -151,13 +150,14 @@ function CollectionPanel({ fiche, loggedIn, capture }) {
   }
 
   return (
-    <>
-      <p className="typo-body-sm w-full text-ink-muted">
-        Pas encore vu en vrai ? Ajoute-le à ta collection. Il rapportera {pointsForRarity(fiche.rarity)} pts
-        quand tu le prendras en photo.
+    <div className="flex w-full items-center justify-between gap-3">
+      <p className="typo-body-sm text-ink-muted">
+        Tu le croises ? Prends-le en photo : il rejoint ton Hangar et rapporte {pointsForRarity(fiche.rarity)} pts.
       </p>
-      <AddToCollectionButton aircraftId={fiche.id} />
-    </>
+      <Link href="/photo?camera=1" className="flex min-h-11 shrink-0 items-center text-sm font-semibold text-brand-blue">
+        Scanner
+      </Link>
+    </div>
   );
 }
 
@@ -205,25 +205,6 @@ function MyCapture({ capture, photoUrl, photos, fiche }) {
       )}
 
       <RemoveCaptureButton aircraftId={fiche.id} points={points} />
-    </>
-  );
-}
-
-/**
- * Bas de fiche « depuis le Hangar », avion de la collection (sans photo) :
- * rappel qu'il ne rapporte rien tant qu'il n'est pas vu en vrai.
- */
-function InMyCollection({ fiche }) {
-  return (
-    <>
-      <div className="flex w-full items-center justify-between">
-        <h2 className="typo-title-md text-ink">Dans ma collection</h2>
-        <span className="typo-data text-ink-muted">0 pt</span>
-      </div>
-      <p className="typo-body-sm w-full text-ink-muted">
-        Prends-le en photo quand tu le croises pour gagner {pointsForRarity(fiche.rarity)} pts.
-      </p>
-      <RemoveCaptureButton aircraftId={fiche.id} points={0} />
     </>
   );
 }

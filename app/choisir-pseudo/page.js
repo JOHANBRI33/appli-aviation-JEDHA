@@ -11,6 +11,7 @@
  */
 
 import { Suspense } from 'react'
+import { connection } from 'next/server'
 import { redirect } from 'next/navigation'
 import SkyBackground from '@/components/SkyBackground'
 import BackButton from '@/components/BackButton'
@@ -43,6 +44,9 @@ export default function ChoisirPseudoPage({ searchParams }) {
 }
 
 async function ChoisirPseudoContent({ searchParams }) {
+  // Calculé à chaque visite (lecture de la session et des cookies)
+  await connection()
+
   const { suivant } = await searchParams
   const next = safeNextPath(suivant)
 

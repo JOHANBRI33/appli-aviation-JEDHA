@@ -17,6 +17,7 @@
  */
 
 import { Suspense } from 'react';
+import { connection } from 'next/server';
 import Link from 'next/link';
 import SkyBackground from '@/components/SkyBackground';
 import LegalFooter from '@/components/LegalFooter';
@@ -53,6 +54,9 @@ export default function ComptePage() {
 }
 
 async function CompteContent() {
+  // Calculé à chaque visite (lecture de la session et des cookies)
+  await connection();
+
   const { user, profile } = await requireProfile('/compte');
   const photoUrl = await getMyProfilePhotoUrl();
 

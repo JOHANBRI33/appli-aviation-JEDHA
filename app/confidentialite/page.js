@@ -55,7 +55,9 @@ export default function ConfidentialitePage() {
         <p>
           <strong>La limite d&apos;analyses</strong> : pour éviter les abus, chaque analyse de photo est comptée
           avec une empreinte chiffrée de ton adresse IP (ou de ton compte) et l&apos;heure. Ton adresse IP
-          n&apos;est jamais gardée en clair, et l&apos;empreinte est effacée au bout de 24 heures.
+          n&apos;est jamais gardée en clair, et l&apos;empreinte est effacée au bout de 24 heures. Il ne reste
+          alors que l&apos;heure de l&apos;analyse, sans rien qui permette de savoir qui l&apos;a faite : elle sert
+          à compter les analyses de l&apos;appli et elle est effacée au bout de 13 mois.
         </p>
       </LegalSection>
 
@@ -68,6 +70,19 @@ export default function ConfidentialitePage() {
           Si une immatriculation est lisible, elle est affichée mais jamais enregistrée.
         </p>
         <p>Évite de photographier des personnes reconnaissables.</p>
+      </LegalSection>
+
+      <LegalSection title="Le Copilote">
+        <p>
+          Sur la fiche d&apos;un avion, si tu es connecté, tu peux poser des questions au Copilote. Ta question,
+          le nom de l&apos;avion affiché et l&apos;identifiant de ton compte partent de notre serveur vers n8n, l&apos;outil
+          qui fait tourner le Copilote. Pour te répondre, il lit ton Hangar (tes avions, tes points, le nombre de
+          photos), en lecture seule, sans jamais voir tes photos, ton email ni ton mot de passe.
+        </p>
+        <p>
+          La réponse est écrite par Claude, l&apos;intelligence artificielle d&apos;Anthropic, qui reçoit ta question et
+          ce que le Copilote a lu dans ton Hangar. N&apos;écris pas d&apos;informations personnelles dans tes questions.
+        </p>
       </LegalSection>
 
       <LegalSection title="Ta position">
@@ -106,7 +121,10 @@ export default function ConfidentialitePage() {
         <ul>
           <li>Compte, Hangar et photos : tant que ton compte existe.</li>
           <li>Empreinte de la limite d&apos;analyses : 24 heures.</li>
+          <li>Heure d&apos;une analyse, sans empreinte : 13 mois.</li>
           <li>Position : jamais enregistrée.</li>
+          <li>Questions au Copilote : jamais enregistrées dans notre base ; n8n garde les derniers messages de
+            la conversation le temps de la discussion.</li>
         </ul>
         <p>
           « Supprimer mon compte » efface immédiatement ton compte, ton profil, ton Hangar, tes photos et ta photo
@@ -119,7 +137,10 @@ export default function ConfidentialitePage() {
           <li>Vercel (hébergement du site, États-Unis) ;</li>
           <li>Supabase (comptes, connexion et Hangar, photos) ;</li>
           <li>Google (connexion au compte et analyse des photos par Gemini) ;</li>
-          <li>adsb.lol (avions en vol, reçoit seulement une position arrondie à 5 km).</li>
+          <li>adsb.lol (avions en vol, reçoit seulement une position arrondie à 5 km) ;</li>
+          <li>n8n (fonctionnement du Copilote, Union européenne) ;</li>
+          <li>Anthropic (réponses du Copilote par Claude, États-Unis) ;</li>
+          <li>Hostinger (boîte mail {LEGAL.contactEmail} : reçoit les messages que tu nous écris, Union européenne).</li>
         </ul>
         <p>
           Certains sont installés hors de l&apos;Union européenne. Les transferts se font dans le cadre prévu

@@ -9,9 +9,10 @@
  * À l'ouverture : les points et les avions vus défilent (CountUp), la barre
  * du catalogue se remplit et les badges obtenus arrivent avec un reflet
  * (ShinyBadge). Rien ne bouge si l'utilisateur a demandé moins d'animations.
- *   3. onglets « Vus en vrai » / « Collection », puis la progression du
- *      catalogue (modèles différents dans le Hangar / catalogue), recherche,
- *      tri et grille de vignettes (composant client HangarTabs)
+ *   3. titre « Vus en vrai », puis la progression du catalogue (modèles
+ *      différents dans le Hangar / catalogue), recherche, tri et grille de
+ *      vignettes (composant client HangarTabs). Plus d'onglet « Collection »
+ *      depuis la migration 016 : un avion n'entre au Hangar qu'avec une photo.
  *
  * Le nom, le constructeur et la rareté des avions viennent de la table
  * `aircraft` (catalogue public, en cache). Les captures et le pseudo sont lus
@@ -26,6 +27,7 @@
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { cacheLife } from 'next/cache';
+import { connection } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import SkyBackground from '@/components/SkyBackground';
 import BackButton from '@/components/BackButton';
@@ -80,6 +82,10 @@ export default function HangarPage() {
 }
 
 async function HangarContent() {
+  // Calculé à chaque visite, jamais préparé à l'avance : la session (cookies)
+  // et l'heure lue par Supabase changent d'une visite à l'autre (comme /classement)
+  await connection();
+
   // Page réservée aux utilisateurs connectés (le proxy redirige déjà, mais
   // chaque page vérifie elle-même la session : lib/auth.js)
   // Compte sans profil → « Choisis ton pseudo » (lib/auth.js)
@@ -92,37 +98,31 @@ async function HangarContent() {
   ]);
   const byId = new Map(catalogue.map(aircraft => [aircraft.id, aircraft]));
 
-  // Une capture + sa ligne du catalogue. On ne garde que les avions encore
-  // visibles dans le catalogue (un avion masqué sort du Hangar et du score,
-  // comme dans le classement get_leaderboard).
+  // Un avion du Hangar + sa ligne du catalogue. On ne garde que les avions
+  // encore visibles dans le catalogue (un avion masqué sort du Hangar et du
+  // score, comme dans le classement get_leaderboard).
   const withAircraft = captures
     .map(capture => ({ capture, aircraft: byId.get(capture.aircraft_id) }))
     .filter(item => item.aircraft);
 
-  // Vus en vrai : du plus récent au plus ancien passage en « vu en vrai »
-  const seenItems = withAircraft
-    .filter(item => item.capture.status === 'seen')
-    .sort((a, b) => b.capture.seen_at.localeCompare(a.capture.seen_at));
-  // Collection : déjà triée par date d'ajout (getMyCaptures)
-  const collectionItems = withAircraft.filter(item => item.capture.status === 'collection');
+  // Tous les avions du Hangar sont vus en vrai (plus de collection depuis la
+  // migration 016), déjà du plus récent au plus ancien (getMyCaptures)
+  const seenItems = withAircraft;
 
   const pseudo = profile.username;
-  if (withAircraft.length === 0) return <EmptyHangar pseudo={pseudo} />;
+  if (seenItems.length === 0) return <EmptyHangar pseudo={pseudo} />;
 
-  // Adresses temporaires des photos des avions vus en vrai, en un seul appel
+  // Adresses temporaires des photos de couverture, en un seul appel
   const photoUrls = await signPhotoUrls(seenItems.map(item => item.capture.photo_path));
-  const seen = seenItems.map(item => item.aircraft);
-  const collection = collectionItems.map(item => item.aircraft);
 
-  // Points : barème de lib/points.js appliqué à chaque avion vu en vrai,
-  // sauf s'il a été choisi hors des candidats de Gemini (capturePoints) ;
-  // la collection rapporte 0 point
+  // Points : barème de lib/points.js appliqué à chaque avion, sauf s'il a
+  // été choisi hors des candidats de Gemini (capturePoints, earns_points)
   const points = seenItems.reduce(
     (total, { capture, aircraft }) => total + capturePoints(capture, aircraft.rarity), 0,
   );
 
-  // Modèles différents dans le Hangar, vus en vrai ou en collection
-  const modelsOwned = new Set([...seen, ...collection].map(aircraft => aircraft.id)).size;
+  // Modèles différents dans le Hangar (un avion = une ligne de la vue hangar)
+  const modelsOwned = seenItems.length;
 
   // Nombre d'avions vus en vrai par niveau de rareté (1 à 5), badges compris :
   // un avion à 0 point (choisi hors des candidats de Gemini, earnsPoints)
@@ -137,7 +137,7 @@ async function HangarContent() {
     <div className="flex flex-col gap-4.5">
       {pseudo && <p className="-mt-3 text-sm text-ink-muted">Hangar de {pseudo}</p>}
 
-      <Score points={points} seenCount={seen.length} levelsEarned={levelsEarned} levelsTotal={Object.keys(RARITY_LEVELS).length} />
+      <Score points={points} seenCount={seenItems.length} levelsEarned={levelsEarned} levelsTotal={Object.keys(RARITY_LEVELS).length} />
       {/* Accès au classement, juste sous le score */}
       <Link
         href="/classement"
@@ -151,7 +151,6 @@ async function HangarContent() {
       <HangarTabs
         afterTabs={<CatalogueProgress owned={modelsOwned} total={catalogue.length} />}
         seen={seenItems.map(({ aircraft, capture }) => ({ aircraft, photoUrl: photoUrls.get(capture.photo_path) ?? null }))}
-        collection={collectionItems.map(({ aircraft }) => ({ aircraft, photoUrl: null }))}
       />
     </div>
   );
