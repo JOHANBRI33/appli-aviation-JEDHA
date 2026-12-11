@@ -10,6 +10,7 @@
  */
 
 import { Suspense } from 'react';
+import { connection } from 'next/server';
 import SkyBackground from '@/components/SkyBackground';
 import BackButton from '@/components/BackButton';
 import { requireProfile } from '@/lib/auth';
@@ -36,6 +37,9 @@ export default function SupprimerComptePage() {
 }
 
 async function SupprimerContent() {
+  // Calculé à chaque visite (lecture de la session et des cookies)
+  await connection();
+
   const { profile } = await requireProfile('/compte/supprimer');
 
   return (

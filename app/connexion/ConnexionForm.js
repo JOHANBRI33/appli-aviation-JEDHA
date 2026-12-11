@@ -22,7 +22,7 @@
  * Le mot de passe ne reste qu'en mémoire (passwordRef), le temps de l'étape 1.
  */
 
-import { useActionState, useEffect, useRef, useState } from 'react'
+import { useActionState, useEffect, useRef } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { signIn } from '@/app/auth/actions'
@@ -45,7 +45,9 @@ export default function ConnexionForm() {
   const [state, formAction, pending] = useActionState(signIn, null)
   const emailRef = useRef(null)
   const passwordRef = useRef('')
-  const [leaving, setLeaving] = useState(false)
+  // Connexion réussie : le bouton reste sur « Connexion… » jusqu'au départ
+  // (déduit de la réponse, sans état à part : pas de second rendu)
+  const leaving = Boolean(state?.ok)
 
   // Pré-remplit le dernier email utilisé (si le champ est encore vide)
   useEffect(() => {
@@ -60,7 +62,6 @@ export default function ConnexionForm() {
   // Connexion réussie : proposer d'enregistrer le mot de passe, puis partir
   useEffect(() => {
     if (!state?.ok) return
-    setLeaving(true)
     const email = String(emailRef.current?.value ?? '').trim()
     const password = passwordRef.current
     passwordRef.current = ''

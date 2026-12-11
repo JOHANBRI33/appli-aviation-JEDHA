@@ -75,6 +75,7 @@ import SkyBackground from '@/components/SkyBackground';
 import BackButton from '@/components/BackButton';
 import RarityTag from '@/components/RarityTag';
 import { MapPinIcon } from '@/components/icons';
+import { NEW_PHOTO_EVENT } from '@/components/TopNav';
 import { pointsForRarity } from '@/lib/points';
 import ShinyBadge from '@/components/ShinyBadge';
 import CountUp from '@/components/CountUp';
@@ -83,6 +84,7 @@ import { loginUrl } from '@/lib/redirection';
 import { MAX_PHOTOS_PER_CAPTURE, newAttemptId, saveSeenCapture } from '@/lib/enregistrer-capture';
 import { analysePhoto, sharpestIndex, sharpestKeys } from '@/lib/qualite-photo';
 import CameraBurst from './CameraBurst';
+import CopiloteChat from '@/components/CopiloteChat';
 import {
   candidateKey, isCatalogueId, isConfident, levelText, proposedCatalogueIds,
 } from '@/lib/niveaux-identification';
@@ -337,7 +339,11 @@ export default function PhotoClient({ resume = false, loggedIn = false, catalogu
 
   // Appareil photo intégré en rafale (CameraBurst) : null fermé, 'new' pour
   // une nouvelle série, 'append' pour compléter la série en cours
-  const [cameraMode, setCameraMode] = useState(null);
+  // Gros bouton Scanner de l'accueil (/photo?camera=1) : l'appareil photo
+  // intégré est ouvert dès le départ, sans passer par le choix appareil /
+  // galerie (façon Shazam). S'il ne s'ouvre pas, CameraBurst propose
+  // l'appareil photo du téléphone. En le fermant, on retrouve ce choix.
+  const [cameraMode, setCameraMode] = useState(openCamera && !resume ? 'new' : null);
 
   // Deux champs fichier : l'un ouvre l'appareil photo du téléphone (secours
   // si l'appareil photo intégré ne s'ouvre pas), l'autre la galerie
@@ -360,14 +366,6 @@ export default function PhotoClient({ resume = false, loggedIn = false, catalogu
     seriesRef.current = series;
     sentKeyRef.current = sentKey;
   });
-
-  // Gros bouton Scanner de l'accueil (/photo?camera=1) : l'appareil photo
-  // intégré s'ouvre tout de suite, sans passer par le choix appareil / galerie
-  // (façon Shazam). S'il ne s'ouvre pas, CameraBurst propose l'appareil photo
-  // du téléphone. En le fermant, on retrouve ce choix.
-  useEffect(() => {
-    if (openCamera && !resume) setCameraMode('new');
-  }, [openCamera, resume]);
 
   // Photo gardée par un visiteur qui n'est jamais revenu : effacée après 24 h
   useEffect(() => {
@@ -654,6 +652,15 @@ export default function PhotoClient({ resume = false, loggedIn = false, catalogu
     setNotice(null);
     setStep('idle');
   }
+
+  // « Importer » de la barre du haut touché alors qu'on est déjà ici :
+  // TopNav envoie NEW_PHOTO_EVENT et on repart de zéro (choix des photos)
+  const onNewPhoto = useEffectEvent(() => restart());
+  useEffect(() => {
+    const listener = () => onNewPhoto();
+    window.addEventListener(NEW_PHOTO_EVENT, listener);
+    return () => window.removeEventListener(NEW_PHOTO_EVENT, listener);
+  }, []);
 
   /** « Scanner un autre avion » après un ajout : rouvre directement l'appareil photo. */
   function scanAgain() {
@@ -1483,6 +1490,10 @@ function AircraftResult({
         )}
 
         {fiche?.description && <p className="typo-body text-ink">{fiche.description}</p>}
+
+        {/* Copilote (chatbot n8n), sous la fiche : seulement pour un avion
+            reconnu par l'analyse (pas choisi à la main) et un compte connecté */}
+        {loggedIn && !chosenByUser && <CopiloteChat aircraftName={name} />}
 
         <div className="flex flex-col items-center">
           <button type="button" onClick={onCorrect} className={TEXT_LINK}>

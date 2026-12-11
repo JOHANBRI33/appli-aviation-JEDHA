@@ -18,6 +18,7 @@
  */
 
 import { Suspense } from 'react';
+import { connection } from 'next/server';
 import { redirect } from 'next/navigation';
 import { cacheLife } from 'next/cache';
 import { createClient } from '@supabase/supabase-js';
@@ -61,6 +62,9 @@ export default function PhotoPage({ searchParams }) {
 }
 
 async function PhotoGate({ searchParams }) {
+  // Calculé à chaque visite (lecture de la session et des cookies)
+  await connection();
+
   // ?reprise=1 : retour de /inscription ou /connexion avec un résultat gardé
   // (voir app/photo/reprise.js)
   const { reprise, camera } = await searchParams;
