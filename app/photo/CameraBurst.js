@@ -18,6 +18,12 @@
  * (prop `onNativeCamera`, ancien fonctionnement, une photo à la fois).
  * La caméra est coupée dès que l'écran se ferme.
  *
+ * Zoom (10/12/2026) : pincer l'écran zoome la CAMÉRA, plus la page (le zoom
+ * de la page faisait sortir le déclencheur de l'écran), ou boutons 1× 2× 4×.
+ * Zoom optique quand le téléphone le permet (contrainte `zoom` de la caméra,
+ * Chrome Android), sinon zoom numérique : l'image est agrandie à l'écran et
+ * la photo est recadrée au centre, pour garder ce que l'utilisateur voit.
+ *
  * Aucune dépendance. Nécessite une adresse sécurisée (https ou localhost).
  */
 
@@ -26,6 +32,13 @@ import { useEffect, useRef, useState } from 'react';
 const BURST_INTERVAL_MS = 300;  // rafale : une photo toutes les 0,3 s
 const JPEG_QUALITY = 0.92;
 const FINISH_WAIT_MS = 1_500;   // attente maximale des dernières photos en cours d'enregistrement
+const DIGITAL_ZOOM_MAX = 4;     // zoom numérique au plus (au-delà, l'image devient trop floue)
+const ZOOM_PRESETS = [1, 2, 4];
+
+/** Écart entre deux doigts posés sur l'écran (pour le pincement). */
+function fingerDistance(touches) {
+  return Math.hypot(touches[0].clientX - touches[1].clientX, touches[0].clientY - touches[1].clientY);
+}
 
 /**
  * @param {object}   props
@@ -45,6 +58,11 @@ export default function CameraBurst({ max, already = 0, onDone, onCancel, onNati
   const [taken, setTaken] = useState(0);
   const [status, setStatus] = useState('starting'); // 'starting' | 'ready' | 'unavailable'
   const [flash, setFlash] = useState(false);
+  // Zoom : { min, max, hardware } (hardware = zoom de la caméra, sinon numérique)
+  const [zoomRange, setZoomRange] = useState({ min: 1, max: DIGITAL_ZOOM_MAX, hardware: false });
+  const [zoom, setZoom] = useState(1);
+  const zoomRef = useRef(1);
+  const containerRef = useRef(null);
   const room = Math.max(0, max - already);
   const full = taken >= room;
 
@@ -66,6 +84,11 @@ export default function CameraBurst({ max, already = 0, onDone, onCancel, onNati
           return;
         }
         streamRef.current = stream;
+        // Zoom de la caméra disponible ? (Chrome Android oui, Safari iPhone non)
+        const capabilities = stream.getVideoTracks()[0]?.getCapabilities?.();
+        if (capabilities?.zoom && capabilities.zoom.max > capabilities.zoom.min) {
+          setZoomRange({ min: capabilities.zoom.min, max: Math.min(capabilities.zoom.max, 10), hardware: true });
+        }
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
           await videoRef.current.play().catch(() => {});
@@ -86,6 +109,62 @@ export default function CameraBurst({ max, already = 0, onDone, onCancel, onNati
     };
   }, []);
 
+  /** Règle le zoom (borné), sur la caméra si elle sait faire, sinon à l'écran. */
+  function applyZoom(value) {
+    const next = Math.round(Math.min(zoomRange.max, Math.max(zoomRange.min, value)) * 10) / 10;
+    zoomRef.current = next;
+    setZoom(next);
+    if (zoomRange.hardware) {
+      streamRef.current?.getVideoTracks()[0]
+        ?.applyConstraints({ advanced: [{ zoom: next }] })
+        .catch(() => {});
+    }
+  }
+
+  // Pincement à deux doigts : zoome la caméra et empêche le navigateur de
+  // zoomer la page (qui faisait disparaître le déclencheur). Écouteurs non
+  // passifs, sinon preventDefault est ignoré ; « gesture… » = Safari iPhone.
+  useEffect(() => {
+    const element = containerRef.current;
+    if (!element) return undefined;
+    let start = null; // { distance, zoom }
+
+    function onTouchStart(event) {
+      if (event.touches.length === 2) {
+        start = { distance: fingerDistance(event.touches), zoom: zoomRef.current };
+      }
+    }
+    function onTouchMove(event) {
+      if (event.touches.length < 2) return;
+      event.preventDefault();
+      if (start) applyZoomRef.current(start.zoom * (fingerDistance(event.touches) / start.distance));
+    }
+    function onTouchEnd(event) {
+      if (event.touches.length < 2) start = null;
+    }
+    const blockGesture = event => event.preventDefault();
+
+    element.addEventListener('touchstart', onTouchStart, { passive: false });
+    element.addEventListener('touchmove', onTouchMove, { passive: false });
+    element.addEventListener('touchend', onTouchEnd);
+    element.addEventListener('gesturestart', blockGesture, { passive: false });
+    element.addEventListener('gesturechange', blockGesture, { passive: false });
+    return () => {
+      element.removeEventListener('touchstart', onTouchStart);
+      element.removeEventListener('touchmove', onTouchMove);
+      element.removeEventListener('touchend', onTouchEnd);
+      element.removeEventListener('gesturestart', blockGesture);
+      element.removeEventListener('gesturechange', blockGesture);
+    };
+  }, [status]);
+
+  // L'écouteur du pincement est posé une fois : il appelle toujours la
+  // dernière version de applyZoom (qui dépend de zoomRange)
+  const applyZoomRef = useRef(applyZoom);
+  useEffect(() => {
+    applyZoomRef.current = applyZoom;
+  });
+
   /** Prend une photo : l'image affichée par la caméra, en JPEG. */
   function capture() {
     const video = videoRef.current;
@@ -97,10 +176,18 @@ export default function CameraBurst({ max, already = 0, onDone, onCancel, onNati
     setTaken(takenRef.current);
     if (takenRef.current >= room) stopBurst();
 
+    // Zoom numérique : on garde le centre de l'image, comme à l'écran
+    const factor = zoomRange.hardware ? 1 : zoomRef.current;
+    const width = Math.round(video.videoWidth / factor);
+    const height = Math.round(video.videoHeight / factor);
     const canvas = document.createElement('canvas');
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
-    canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+    canvas.width = width;
+    canvas.height = height;
+    canvas.getContext('2d').drawImage(
+      video,
+      (video.videoWidth - width) / 2, (video.videoHeight - height) / 2, width, height,
+      0, 0, width, height,
+    );
     const number = takenRef.current;
     canvas.toBlob(blob => {
       if (!blob) return;
@@ -157,10 +244,17 @@ export default function CameraBurst({ max, already = 0, onDone, onCancel, onNati
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-brand-navy text-on-brand">
-      {/* Image de la caméra */}
+    <div ref={containerRef} className="fixed inset-0 z-50 flex touch-none flex-col bg-brand-navy text-on-brand select-none">
+      {/* Image de la caméra (agrandie à l'écran en zoom numérique) */}
       <div className="relative min-h-0 flex-1 overflow-hidden">
-        <video ref={videoRef} playsInline muted autoPlay className="h-full w-full object-cover" />
+        <video
+          ref={videoRef}
+          playsInline
+          muted
+          autoPlay
+          className="h-full w-full object-cover"
+          style={zoomRange.hardware ? undefined : { transform: `scale(${zoom})` }}
+        />
         {flash && <div className="pointer-events-none absolute inset-0 bg-surface opacity-60" aria-hidden="true" />}
         {status === 'starting' && (
           <p className="typo-body absolute inset-0 flex items-center justify-center">Ouverture de l’appareil photo…</p>
@@ -183,8 +277,30 @@ export default function CameraBurst({ max, already = 0, onDone, onCancel, onNati
         </div>
       </div>
 
-      {/* Bas de l'écran : miniatures, déclencheur, Terminer */}
+      {/* Bas de l'écran : zoom, miniatures, déclencheur, Terminer */}
       <div className="flex flex-col gap-3 px-5 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+        <div className="flex justify-center gap-2" role="group" aria-label="Zoom">
+          {ZOOM_PRESETS.filter(value => value <= zoomRange.max).map(value => {
+            const active = Math.abs(zoom - value) < 0.05;
+            return (
+              <button
+                key={value}
+                type="button"
+                onClick={() => applyZoom(value)}
+                aria-pressed={active}
+                className={`typo-data min-h-11 min-w-11 rounded-full px-3 ${active ? 'bg-on-brand text-brand-navy' : 'bg-brand-navy/70 text-on-brand'}`}
+              >
+                {value}×
+              </button>
+            );
+          })}
+          {!ZOOM_PRESETS.some(value => Math.abs(zoom - value) < 0.05) && (
+            <span className="typo-data flex min-h-11 items-center rounded-full bg-on-brand px-3 text-brand-navy" aria-live="polite">
+              {zoom.toLocaleString('fr-FR')}×
+            </span>
+          )}
+        </div>
+
         <p className="typo-body-sm text-center">
           {full
             ? `${max} photos : c’est le maximum. Touche « Terminer ».`
