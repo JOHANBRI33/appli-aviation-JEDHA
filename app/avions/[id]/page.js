@@ -125,7 +125,6 @@ async function AircraftContent({ params, searchParams }) {
   return (
     <AircraftSheet fiche={fiche} backHref="/">
       <HangarPanel fiche={fiche} capture={capture} />
-      {user && <CopiloteChat aircraftName={fiche.name} />}
     </AircraftSheet>
   );
 }

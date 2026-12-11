@@ -84,6 +84,7 @@ import { loginUrl } from '@/lib/redirection';
 import { MAX_PHOTOS_PER_CAPTURE, newAttemptId, saveSeenCapture } from '@/lib/enregistrer-capture';
 import { analysePhoto, sharpestIndex, sharpestKeys } from '@/lib/qualite-photo';
 import CameraBurst from './CameraBurst';
+import CopiloteChat from '@/components/CopiloteChat';
 import {
   candidateKey, isCatalogueId, isConfident, levelText, proposedCatalogueIds,
 } from '@/lib/niveaux-identification';
@@ -1489,6 +1490,10 @@ function AircraftResult({
         )}
 
         {fiche?.description && <p className="typo-body text-ink">{fiche.description}</p>}
+
+        {/* Copilote (chatbot n8n), sous la fiche : seulement pour un avion
+            reconnu par l'analyse (pas choisi à la main) et un compte connecté */}
+        {loggedIn && !chosenByUser && <CopiloteChat aircraftName={name} />}
 
         <div className="flex flex-col items-center">
           <button type="button" onClick={onCorrect} className={TEXT_LINK}>
