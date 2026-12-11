@@ -136,29 +136,40 @@ export default function AircraftSheet({ fiche, backHref, onBack, children }) {
   );
 }
 
-/** Photo Commons de l'avion, avec le crédit obligatoire posé dessus. */
+/**
+ * Photo Commons de l'avion, avec le crédit obligatoire posé dessus.
+ *
+ * La photo est montrée EN ENTIER (object-contain) : avant, un cadre de
+ * hauteur fixe en object-cover coupait le nez ou la queue des avions sur
+ * les photos très allongées. La hauteur suit la photo (jusqu'à 360 px) ;
+ * s'il reste de la place sur les côtés, la même photo floutée la remplit
+ * (décor seulement, cachée aux lecteurs d'écran). Le crédit est sous la photo.
+ */
 function SheetPhoto({ fiche }) {
-  return (
-    <figure className="relative m-0 h-62.5 overflow-hidden bg-linear-to-b from-brand-blue to-brand-blue-soft">
-      {fiche.image_url ? (
-        // eslint-disable-next-line @next/next/no-img-element -- URL externe Wikimedia, next/image nécessite un domaine configuré
-        <img src={fiche.image_url} alt={fiche.name} className="h-full w-full object-cover" />
-      ) : (
-        // Pas de photo dans le catalogue : avion dessiné, comme dans le Figma
-        <div className="flex h-full items-center justify-center text-on-brand">
-          <PlaneIcon className="h-30 w-30" />
-        </div>
-      )}
+  if (!fiche.image_url) {
+    // Pas de photo dans le catalogue : avion dessiné, comme dans le Figma
+    return (
+      <figure className="relative m-0 flex h-62.5 items-center justify-center bg-linear-to-b from-brand-blue to-brand-blue-soft text-on-brand">
+        <PlaneIcon className="h-30 w-30" />
+      </figure>
+    );
+  }
 
-      {fiche.image_url && (
-        <figcaption className="typo-credit absolute bottom-2.5 left-3 max-w-[calc(100%-24px)] truncate rounded-full bg-brand-navy px-2.5 py-1.25 text-on-brand">
-          Photo :{' '}
-          <CreditLink href={fiche.image_source_url}>{fiche.image_author ?? 'auteur inconnu'}</CreditLink>
-          {' · '}
-          <CreditLink href={fiche.image_license_url}>{fiche.image_license ?? 'licence inconnue'}</CreditLink>
-          {' · '}Wikimedia Commons
-        </figcaption>
-      )}
+  return (
+    <figure className="relative m-0 overflow-hidden bg-brand-navy">
+      {/* eslint-disable-next-line @next/next/no-img-element -- décor flouté derrière la photo */}
+      <img src={fiche.image_url} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full scale-110 object-cover opacity-60 blur-xl" />
+      {/* eslint-disable-next-line @next/next/no-img-element -- URL externe Wikimedia, next/image nécessite un domaine configuré */}
+      <img src={fiche.image_url} alt={fiche.name} className="relative mx-auto block h-auto max-h-90 min-h-50 w-full object-contain" />
+
+      {/* Crédit sous la photo (plus dessus) : il ne cache aucune partie de l'avion */}
+      <figcaption className="typo-credit relative truncate bg-brand-navy px-3 py-1.5 text-on-brand">
+        Photo :{' '}
+        <CreditLink href={fiche.image_source_url}>{fiche.image_author ?? 'auteur inconnu'}</CreditLink>
+        {' · '}
+        <CreditLink href={fiche.image_license_url}>{fiche.image_license ?? 'licence inconnue'}</CreditLink>
+        {' · '}Wikimedia Commons
+      </figcaption>
     </figure>
   );
 }
