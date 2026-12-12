@@ -32,7 +32,7 @@ const MESSAGES = {
   tooManyAttempts:  'Trop de tentatives. Réessaie dans quelques minutes.',
   passwordMismatch: 'Les deux mots de passe ne sont pas identiques.',
   samePassword:     'Choisis un mot de passe différent de l’ancien.',
-  googleAuth:       'La connexion avec Google n’a pas abouti. Pour un premier compte, crée d’abord un compte avec un pseudo.',
+  googleAuth:       'La connexion avec Google n’a pas abouti. Réessaie dans un instant.',
   unknown:          'Une erreur est survenue. Réessaie dans un instant.',
 }
 
@@ -156,8 +156,8 @@ export async function signIn(previousState, formData) {
 /**
  * Démarre OAuth avec Google. Supabase conserve le vérificateur PKCE dans un
  * cookie HttpOnly ; /auth/confirm échange le code au retour et ouvre la session.
- * Les nouveaux comptes doivent d'abord être créés avec un pseudo : le trigger
- * de profils actuel exige ce champ à la création d'un utilisateur.
+ * Un premier accès Google peut créer un compte sans profil ; le retour OAuth
+ * envoie alors la personne vers l'écran de choix du pseudo.
  */
 export async function signInWithGoogle(previousState, formData) {
   const next = safeNextPath(formData.get('suivant'))
@@ -192,8 +192,8 @@ export async function signInWithGoogle(previousState, formData) {
 // ─── Choix du pseudo (compte sans profil) ────────────────────────────────────
 
 /**
- * Crée le profil d'un compte qui n'en a pas (compte créé avant la migration
- * 003). Passe par la fonction SQL create_my_profile (migration 004) : les
+ * Crée le profil d'un compte qui n'en a pas (compte Google sans profil ou
+ * compte créé avant la migration 003). Passe par la fonction SQL create_my_profile (migration 004) : les
  * utilisateurs n'ont pas le droit d'écrire directement dans profiles, et la
  * fonction ne crée que le profil de l'appelant (auth.uid()).
  */

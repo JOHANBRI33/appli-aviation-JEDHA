@@ -23,6 +23,7 @@ import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { safeNextPath, GOOGLE_OAUTH_COOKIE, NEXT_COOKIE, RESET_COOKIE } from '@/lib/redirection'
+import { chooseUsernameUrl, getCurrentUser, getMyProfile } from '@/lib/auth'
 
 // Types de lien email gérés ici : inscription et réinitialisation du mot de passe
 const ACCEPTED_TYPES = new Set(['email', 'signup', 'recovery'])
@@ -66,5 +67,13 @@ export async function GET(request) {
         : '/connexion?erreur=lien')
   }
 
-  redirect(isReset ? '/nouveau-mot-de-passe' : next)
+  if (isReset) redirect('/nouveau-mot-de-passe')
+
+  if (isGoogleAuth) {
+    const user = await getCurrentUser()
+    if (!user) redirect('/connexion?erreur=google')
+    if (!(await getMyProfile(user.id))) redirect(chooseUsernameUrl(next))
+  }
+
+  redirect(next)
 }

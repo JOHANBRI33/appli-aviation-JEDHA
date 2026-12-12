@@ -18,6 +18,7 @@ import { signUp } from '@/app/auth/actions'
 import { TextField, FormError, SubmitButton } from '@/components/AuthForm'
 import PasswordField from '@/components/PasswordField'
 import { MailIcon } from '@/components/icons'
+import GoogleAuthOption from '@/components/GoogleAuthOption'
 import { safeNextPath } from '@/lib/redirection'
 
 export default function InscriptionForm() {
@@ -28,6 +29,7 @@ export default function InscriptionForm() {
   if (state?.sent) return <CheckYourEmail email={state.values.email} />
 
   return (
+    <div className="flex flex-col gap-4">
     <form action={formAction} className="flex flex-col gap-4">
       <input type="hidden" name="suivant" value={next} />
 
@@ -73,17 +75,19 @@ export default function InscriptionForm() {
           <Link href="/confidentialite" className="font-semibold text-brand-blue">politique de confidentialité</Link>.
         </p>
         <SubmitButton pending={pending} pendingLabel="Création du compte…">Créer mon compte</SubmitButton>
-        <p className="typo-body-sm text-center text-ink-muted">
-          Déjà un compte ?{' '}
-          <Link
-            href={`/connexion?suivant=${encodeURIComponent(next)}`}
-            className="inline-flex min-h-11 items-center font-semibold text-brand-blue"
-          >
-            Se connecter
-          </Link>
-        </p>
       </div>
     </form>
+    <GoogleAuthOption next={next} />
+    <p className="typo-body-sm text-center text-ink-muted">
+      Déjà un compte ?{' '}
+      <Link
+        href={`/connexion?suivant=${encodeURIComponent(next)}`}
+        className="inline-flex min-h-11 items-center font-semibold text-brand-blue"
+      >
+        Se connecter
+      </Link>
+    </p>
+    </div>
   )
 }
 
