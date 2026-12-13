@@ -2,7 +2,8 @@
  * app/choisir-pseudo/page.js — Server Component
  *
  * Écran « Choisis ton pseudo » pour un compte connecté qui n'a pas de profil
- * (compte créé avant la migration 003). Sans profil, rien ne peut entrer
+ * (compte créé avant la migration 003 ou première connexion Google). Sans profil,
+ * rien ne peut entrer
  * dans le Hangar : /hangar, /photo et « Ajouter à ma collection » renvoient
  * ici (lib/auth.js, requireProfile et chooseUsernameUrl).
  *

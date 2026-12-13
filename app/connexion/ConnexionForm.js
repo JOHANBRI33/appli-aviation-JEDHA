@@ -28,6 +28,7 @@ import { useSearchParams } from 'next/navigation'
 import { signIn } from '@/app/auth/actions'
 import { TextField, FormError, SubmitButton } from '@/components/AuthForm'
 import PasswordField from '@/components/PasswordField'
+import GoogleAuthOption from '@/components/GoogleAuthOption'
 import { safeNextPath } from '@/lib/redirection'
 
 // Clé du dernier email utilisé dans ce navigateur
@@ -79,59 +80,64 @@ export default function ConnexionForm() {
     return formAction(formData)
   }
 
-  const error = state?.error ?? URL_ERRORS[searchParams.get('erreur')]
+  const urlError = searchParams.get('erreur')
+  const error = state?.error ?? (urlError === 'google' ? null : URL_ERRORS[urlError])
   // Retour ici après « Supprimer mon compte » (app/compte/actions.js)
   const accountDeleted = searchParams.get('compte') === 'supprime' && !state
 
   return (
-    <form action={handleSubmit} className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4">
       {accountDeleted && (
         <p role="status" className="typo-body-sm rounded-sm bg-success-soft p-3 text-success">
           Ton compte et toutes tes données ont bien été supprimés.
         </p>
       )}
 
+      <GoogleAuthOption next={next} />
+
       {/* Page où revenir après la connexion */}
-      <input type="hidden" name="suivant" value={next} />
+      <form action={handleSubmit} className="flex flex-col gap-4">
+        <input type="hidden" name="suivant" value={next} />
 
-      <TextField
-        label="Email"
-        name="email"
-        type="email"
-        autoComplete="username"
-        inputMode="email"
-        required
-        defaultValue={state?.values?.email}
-        ref={emailRef}
-      />
-      <PasswordField
-        label="Mot de passe"
-        name="password"
-        autoComplete="current-password"
-        required
-      />
-      <Link
-        href="/mot-de-passe-oublie"
-        className="-mt-2 inline-flex min-h-11 items-center self-end text-sm font-semibold text-brand-blue"
-      >
-        Mot de passe oublié ?
-      </Link>
+        <TextField
+          label="Email"
+          name="email"
+          type="email"
+          autoComplete="username"
+          inputMode="email"
+          required
+          defaultValue={state?.values?.email}
+          ref={emailRef}
+        />
+        <PasswordField
+          label="Mot de passe"
+          name="password"
+          autoComplete="current-password"
+          required
+        />
 
-      <FormError message={error} />
-
-      <div className="flex flex-col gap-3 pt-2">
         <SubmitButton pending={pending || leaving} pendingLabel="Connexion…">Se connecter</SubmitButton>
-        <p className="typo-body-sm text-center text-ink-muted">
-          Pas encore de compte ?{' '}
-          <Link
-            href={`/inscription?suivant=${encodeURIComponent(next)}`}
-            className="inline-flex min-h-11 items-center font-semibold text-brand-blue"
-          >
-            Créer un compte
-          </Link>
-        </p>
-      </div>
-    </form>
+
+        <Link
+          href="/mot-de-passe-oublie"
+          className="-mt-2 inline-flex min-h-11 items-center self-end text-sm font-semibold text-brand-blue"
+        >
+          Mot de passe oublié ?
+        </Link>
+
+        <FormError message={error} />
+      </form>
+
+      <p className="typo-body-sm text-center text-ink-muted">
+        Pas encore de compte ?{' '}
+        <Link
+          href={`/inscription?suivant=${encodeURIComponent(next)}`}
+          className="inline-flex min-h-11 items-center font-semibold text-brand-blue"
+        >
+          Créer un compte
+        </Link>
+      </p>
+    </div>
   )
 }
 
