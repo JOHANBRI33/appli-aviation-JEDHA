@@ -93,6 +93,8 @@ export default function ConnexionForm() {
         </p>
       )}
 
+      <GoogleAuthOption next={next} />
+
       {/* Page où revenir après la connexion */}
       <form action={handleSubmit} className="flex flex-col gap-4">
         <input type="hidden" name="suivant" value={next} />
@@ -113,6 +115,9 @@ export default function ConnexionForm() {
           autoComplete="current-password"
           required
         />
+
+        <SubmitButton pending={pending || leaving} pendingLabel="Connexion…">Se connecter</SubmitButton>
+
         <Link
           href="/mot-de-passe-oublie"
           className="-mt-2 inline-flex min-h-11 items-center self-end text-sm font-semibold text-brand-blue"
@@ -121,13 +126,7 @@ export default function ConnexionForm() {
         </Link>
 
         <FormError message={error} />
-
-        <div className="flex flex-col gap-3 pt-2">
-          <SubmitButton pending={pending || leaving} pendingLabel="Connexion…">Se connecter</SubmitButton>
-        </div>
       </form>
-
-      <GoogleAuthOption next={next} />
 
       <p className="typo-body-sm text-center text-ink-muted">
         Pas encore de compte ?{' '}
