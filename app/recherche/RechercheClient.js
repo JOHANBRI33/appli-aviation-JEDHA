@@ -72,9 +72,9 @@ export default function RechercheClient({ catalogue }) {
         />
       </label>
 
-      {/* Filtres par catégorie : défilent horizontalement si l'écran est étroit.
-          -mx-6 px-6 : la rangée va jusqu'aux bords de l'écran, comme dans le Figma. */}
-      <div role="group" aria-label="Filtrer par catégorie" className="-mx-6 flex gap-2 overflow-x-auto px-6">
+      {/* Les filtres passent à la ligne sur les petits écrans.
+        */}
+      <div role="group" aria-label="Filtrer par catégorie" className="flex flex-wrap gap-x-2 gap-y-1">
         {FILTERS.map(({ id, label }) => {
           const active = category === id;
           return (

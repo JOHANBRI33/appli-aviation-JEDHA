@@ -1259,6 +1259,32 @@ function AircraftResult({
   // utilisé (souvent le même meeting). Ce composant ne s'affiche qu'après
   // une analyse, jamais au rendu serveur : localStorage est donc lisible ici.
   const [place, setPlace]         = useState(() => initialPlace || readLastPlace());
+  const resultRef = useRef(null);
+  const placeInputRef = useRef(null);
+
+  // Le clavier mobile réduit la zone visible sans toujours changer la hauteur CSS du viewport.
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    const resultPanel = resultRef.current;
+    if (!viewport || !resultPanel) return;
+
+    function resizeResult() {
+      if (viewport.scale !== 1) {
+        resultPanel.style.removeProperty('--result-viewport-height');
+        return;
+      }
+
+      resultPanel.style.setProperty('--result-viewport-height', viewport.height + 'px');
+      const placeInput = placeInputRef.current;
+      if (placeInput && document.activeElement === placeInput && viewport.height < window.innerHeight) {
+        placeInput.scrollIntoView({ block: 'nearest' });
+      }
+    }
+
+    resizeResult();
+    viewport.addEventListener('resize', resizeResult);
+    return () => viewport.removeEventListener('resize', resizeResult);
+  }, []);
 
   // Fiche du catalogue ou de Wikidata ; si elle manque, on affiche au moins
   // le nom donné par Gemini
@@ -1422,8 +1448,11 @@ function AircraftResult({
   const canAdd = canKeep && photoChoice.keptKeys.length > 0 && attemptId;
 
   return (
-    <div className="flex flex-1 flex-col">
-      <div className="flex flex-1 flex-col gap-6 px-6 pt-8 pb-4">
+    <div
+      ref={resultRef}
+      className="flex h-[min(100dvh,var(--result-viewport-height,100dvh))] flex-col lg:h-auto lg:flex-1"
+    >
+      <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto overscroll-contain px-6 pt-8 pb-4 [&>*]:shrink-0 lg:overflow-visible">
         <UserPhoto preview={preview} />
 
         <div className="flex flex-col gap-3">
@@ -1472,6 +1501,7 @@ function AircraftResult({
             <span className="flex h-13 items-center gap-2.5 rounded-md border border-line bg-surface-raised px-3.5 text-ink-muted">
               <MapPinIcon className="h-4.5 w-4.5" />
               <input
+                ref={placeInputRef}
                 type="text"
                 value={place}
                 onChange={e => setPlace(e.target.value)}
@@ -1507,11 +1537,9 @@ function AircraftResult({
         </div>
       </div>
 
-      {/* Action principale collée en bas de l'écran, à portée de pouce,
-          même quand la description est longue. Seulement le bouton : pas de
-          bandeau ni de trait autour (demande de Fred, 11/12/2026). La zone
-          laisse passer les doigts (pointer-events-none), sauf sur ses éléments. */}
-      <div className="pointer-events-none sticky bottom-0 flex flex-col gap-2.5 px-6 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] [&>*]:pointer-events-auto">
+      {/* Sur mobile, la zone d’action occupe sa propre ligne sous le contenu défilant.
+          On garde le bouton sans bandeau, comme sur le résultat existant. */}
+      <div className="flex max-h-1/2 shrink-0 flex-col gap-2.5 overflow-y-auto px-6 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] lg:pointer-events-none lg:sticky lg:bottom-0 lg:max-h-none lg:overflow-visible lg:[&>*]:pointer-events-auto">
         {canAdd && !loggedIn && !autoSave ? (
           // Visiteur : l'avion rejoindra son Hangar une fois le compte créé
           <>
@@ -1540,7 +1568,7 @@ function AircraftResult({
           <>
             {saveError && (
               <p role="alert" className="typo-body-sm flex items-center gap-2 self-center rounded-sm bg-surface-raised px-3 py-2 text-danger">
-                <AlertIcon className="h-4 w-4" />
+                <AlertIcon className="h-4 w-4 shrink-0" />
                 {saveError}
               </p>
             )}

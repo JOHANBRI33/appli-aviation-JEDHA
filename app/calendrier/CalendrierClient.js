@@ -77,8 +77,8 @@ export default function CalendrierClient({ events }) {
 
   return (
     <div className="flex flex-col gap-3">
-      {/* Filtres par mois : défilent horizontalement si l'écran est étroit */}
-      <div role="group" aria-label="Filtrer par mois" className="-mx-6 flex gap-2 overflow-x-auto px-6">
+      {/* Les filtres passent à la ligne sur les petits écrans. */}
+      <div role="group" aria-label="Filtrer par mois" className="flex flex-wrap gap-x-2 gap-y-1">
         {filters.map(({ id, label }) => {
           const active = month === id;
           return (

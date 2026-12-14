@@ -108,7 +108,7 @@ export default function CarteCiel({
       key={mapKey}
       center={[center.lat, center.lon]}
       zoom={9}
-      className="h-full w-full"
+      className="ciel-map h-full w-full"
       scrollWheelZoom={false} // la page reste défilable à la molette
     >
       <TileLayer url="https://tile.openstreetmap.org/{z}/{x}/{y}.png" attribution={ATTRIBUTION} maxZoom={19} />
