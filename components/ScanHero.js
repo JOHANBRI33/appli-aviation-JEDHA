@@ -1,7 +1,7 @@
 /**
  * components/ScanHero.js
  *
- * Le très gros bouton rond « Scanner » de l'accueil, façon Shazam (décision
+ * Le très gros bouton rond « Scanner » de l'accueil (décision
  * d'équipe du 10/12/2026) : on ouvre l'appli, on appuie au centre, et
  * l'appareil photo s'ouvre tout de suite (/photo?camera=1). Autour, deux ondes
  * radar qui s'élargissent en boucle (animation scan-ring de app/globals.css,

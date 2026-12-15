@@ -1,6 +1,6 @@
 // app/page.js — accueil de Flight Hunter (Server Component)
 //
-// Façon Shazam (décisions d'équipe du 10/12/2026) : l'accueil ne montre que
+// Accueil épuré (décisions d'équipe du 10/12/2026) : l'accueil ne montre que
 // l'essentiel, sur un seul écran :
 //   1. le logo et le rond « Mon compte » (photo, avatar ou initiale :
 //      components/Avatar.js ; icône vers la connexion pour un visiteur) ;

@@ -341,7 +341,7 @@ export default function PhotoClient({ resume = false, loggedIn = false, catalogu
   // une nouvelle série, 'append' pour compléter la série en cours
   // Gros bouton Scanner de l'accueil (/photo?camera=1) : l'appareil photo
   // intégré est ouvert dès le départ, sans passer par le choix appareil /
-  // galerie (façon Shazam). S'il ne s'ouvre pas, CameraBurst propose
+  // galerie (en un seul appui). S'il ne s'ouvre pas, CameraBurst propose
   // l'appareil photo du téléphone. En le fermant, on retrouve ce choix.
   const [cameraMode, setCameraMode] = useState(openCamera && !resume ? 'new' : null);
 
