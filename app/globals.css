@@ -765,3 +765,13 @@
   70% { opacity: 0.5; }
   90%, 100% { transform: rotate(18deg) translateX(120px); opacity: 0; }
 }
+
+
+/* Cibles tactiles des boutons de zoom sur la carte Ciel. */
+@media (width < 64rem) {
+  .ciel-map.leaflet-container .leaflet-control-zoom a {
+    width: 44px;
+    height: 44px;
+    line-height: 44px;
+  }
+}

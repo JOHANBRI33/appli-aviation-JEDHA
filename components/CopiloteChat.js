@@ -36,6 +36,7 @@ export default function CopiloteChat({ aircraftName }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState(null);
   const [talking, setTalking] = useState(false);
+  const panelRef = useRef(null);
   const listRef = useRef(null);
   const inputRef = useRef(null);
   const talkTimer = useRef(null);
@@ -46,15 +47,38 @@ export default function CopiloteChat({ aircraftName }) {
   // Nouveau message : on descend en bas de la discussion
   useEffect(() => {
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight });
-  }, [messages, pending]);
+  }, [open, messages, pending]);
 
   // Panneau ouvert : le curseur va dans la case ; Échap le ferme
   useEffect(() => {
     if (!open) return;
-    inputRef.current?.focus();
+    const viewport = window.visualViewport;
+    const panel = panelRef.current;
+    const list = listRef.current;
+
+    // Le clavier peut réduire la zone visible sans modifier la hauteur de la page.
+    function positionPanel() {
+      const wasAtBottom = list.scrollHeight - list.scrollTop - list.clientHeight <= 1;
+      const bottom = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop);
+      panel.style.setProperty('--copilote-bottom', `${bottom}px`);
+      panel.style.setProperty('--copilote-visible-height', `${viewport.height}px`);
+      if (wasAtBottom) list.scrollTop = list.scrollHeight;
+    }
+
+    if (viewport) {
+      positionPanel();
+      viewport.addEventListener('resize', positionPanel);
+      viewport.addEventListener('scroll', positionPanel);
+    }
+
+    inputRef.current?.focus({ preventScroll: true });
     const onKey = event => { if (event.key === 'Escape') setOpen(false); };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    return () => {
+      viewport?.removeEventListener('resize', positionPanel);
+      viewport?.removeEventListener('scroll', positionPanel);
+      window.removeEventListener('keydown', onKey);
+    };
   }, [open]);
 
   async function send(event) {
@@ -106,14 +130,16 @@ export default function CopiloteChat({ aircraftName }) {
 
       {open && (
         <div
+          ref={panelRef}
           role="dialog"
           aria-modal="true"
           aria-labelledby="copilote-titre"
-          className="fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[80dvh] w-full max-w-xl flex-col
+          className="fixed inset-x-0 bottom-[var(--copilote-bottom,0px)] z-50 mx-auto flex
+                     max-h-[min(80dvh,var(--copilote-visible-height,100dvh))] w-full max-w-xl flex-col
                      rounded-t-3xl border-t border-line bg-surface-raised"
         >
           {/* En-tête : titre et bouton Fermer */}
-          <div className="flex items-center justify-between gap-3 border-b border-line px-6 py-3">
+          <div className="flex shrink-0 items-center justify-between gap-3 border-b border-line px-6 py-3">
             <CaptainHunter
               state={pending ? 'reflechit' : talking ? 'parle' : 'ecoute'}
               size={64}
@@ -135,7 +161,7 @@ export default function CopiloteChat({ aircraftName }) {
           </div>
 
           {/* Discussion ; aria-live : le lecteur d'écran lit les réponses */}
-          <div ref={listRef} aria-live="polite" className="flex flex-1 flex-col gap-3 overflow-y-auto px-6 py-4">
+          <div ref={listRef} aria-live="polite" className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain wrap-anywhere px-6 py-4">
             {messages.length === 0 && (
               <p className="typo-body-sm text-ink-muted">
                 Pose une question sur le {aircraftName}, ou demande-moi quels avions sont dans ton Hangar.
@@ -151,11 +177,11 @@ export default function CopiloteChat({ aircraftName }) {
               </p>
             ) : (
               // Réponse du Copilote : son petit avatar à gauche de la bulle
-              <div key={i} className="flex max-w-[92%] items-end gap-2 self-start">
+              <div key={i} className="flex min-w-0 max-w-[92%] items-end gap-2 self-start">
                 <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full border border-line bg-brand-blue-soft">
                   <CaptainHunter headOnly size={28} animated={false} />
                 </span>
-                <p className="typo-body whitespace-pre-line rounded-lg border border-line bg-surface px-4 py-2.5 text-ink">
+                <p className="typo-body min-w-0 whitespace-pre-line rounded-lg border border-line bg-surface px-4 py-2.5 text-ink">
                   <span className="sr-only">Copilote : </span>
                   {message.text}
                 </p>
@@ -168,7 +194,7 @@ export default function CopiloteChat({ aircraftName }) {
           </div>
 
           {/* Case de saisie */}
-          <form onSubmit={send} className="flex items-center gap-2 border-t border-line px-4 pt-3 pb-6">
+          <form onSubmit={send} className="flex shrink-0 items-center gap-2 border-t border-line px-4 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
             <label htmlFor="copilote-question" className="sr-only">Ta question au Copilote</label>
             <input
               id="copilote-question"
@@ -178,7 +204,7 @@ export default function CopiloteChat({ aircraftName }) {
               maxLength={MAX_MESSAGE}
               placeholder="Ta question…"
               autoComplete="off"
-              className="typo-body min-h-11 flex-1 rounded-md border border-line bg-surface px-4 text-ink"
+              className="typo-body min-h-11 min-w-0 flex-1 rounded-md border border-line bg-surface px-4 text-base text-ink"
             />
             <button
               type="submit"
